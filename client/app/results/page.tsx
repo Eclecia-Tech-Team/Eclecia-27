@@ -9,15 +9,22 @@ import "@/styles/event-page.css";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Temporarily off: /results answers with the site's 404 whatever the control room's switch says,
+ * and asks search engines not to index it. Flip to true to bring the page back.
+ */
+const RESULTS_LAUNCHED = false;
+
 export const metadata: Metadata = {
   title: "Results: Eclecia'27 | Heritage Institute of Technology, Kolkata",
   description: "Winners of every event at Eclecia'27, the annual cultural fest of Heritage Institute of Technology, Kolkata.",
   alternates: { canonical: "/results" },
+  robots: { index: false, follow: false },
 };
 
 export default async function ResultsPage() {
   // Organisers can hide this page from the control room until they are ready.
-  if (!(await getSettings()).resultsPublic) notFound();
+  if (!RESULTS_LAUNCHED || !(await getSettings()).resultsPublic) notFound();
   const worlds = await getPublicResults();
   const count = worlds.reduce((n, w) => n + w.events.length, 0);
 
