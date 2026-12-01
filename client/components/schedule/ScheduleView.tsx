@@ -12,7 +12,7 @@ import { ASSETS } from "@/constants/assets";
 import { FEST_DAYS, clockParts, festClock } from "@/constants/schedule";
 import { depth } from "@/lib/depth";
 import type { ScheduleData, ScheduleDay, ScheduleEvent } from "@/lib/schedule";
-import { ART, Diamond, Dial, Divider, Eclipse, LiveTag, Medallion, statusOf, type FestNow, FestDates } from "./bits";
+import { ART, Dial, Divider, Eclipse, LiveTag, Medallion, statusOf, type FestNow, FestDates } from "./bits";
 import { LivePanel, NowBar } from "./LivePanel";
 import { Lineup, Unscheduled } from "./Lineup";
 import { Timeline, VenueSheet, VenueStrip, type VenueChip } from "./Timeline";
@@ -58,7 +58,10 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
   const [dir, setDir] = useState(0);
 
   const names = useMemo(() => new Map(data.venues.map((v) => [v.key, v.name])), [data.venues]);
-  const venueName = (key: string | null) => (key && names.get(key)) || "Venue TBA";
+  // No venue announced anywhere yet: cards drop the venue line (the day says it once) rather than
+  // repeat "Venue TBA" on every card.
+  const unrevealed = data.venues.length === 0;
+  const venueName = (key: string | null) => (key && names.get(key)) || (unrevealed ? "" : "Venue TBA");
 
   const day = data.days.find((d) => d.date === dayDate) ?? data.days[0];
   const today = live ? data.days.find((d) => d.date === now.date) : undefined;
@@ -152,6 +155,12 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                     </h2>
                     <div className="sch-daycount flex items-center gap-3 font-taiganja text-[9.5px] uppercase tracking-[0.24em] text-[#c4bba7] md:text-[11px] md:tracking-[0.26em]">
                       {day.timed.length + day.untimed.length} events
+                      {unrevealed && (
+                        <>
+                          <span aria-hidden className="h-3 w-px bg-gold/40" />
+                          <span>Venues revealed soon</span>
+                        </>
+                      )}
                       {dayVenues > 0 && (
                         <>
                           <span aria-hidden className="h-3 w-px bg-gold/40" />
@@ -204,7 +213,7 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                   )}
                   </div>
 
-                  <Untimed events={day.untimed} venueName={venueName} indent={view === "timeline"} />
+                  <Untimed events={day.untimed} venueName={venueName} indent={view === "timeline"} unrevealed={unrevealed} />
                 </section>
 
                 {view === "timeline" && today && (
@@ -244,18 +253,14 @@ function Hero({ live, now, today, total, venues }: { live: boolean; now: FestNow
         </h1>
         <Divider className="mx-auto -my-6 w-72 md:-my-9 md:w-105 lg:-ml-4" />
         <p className="mx-auto max-w-[52ch] text-[15px] leading-relaxed text-parchment/78 md:text-[17px] lg:mx-0">
-          What’s on, when and where, across every stage of the fest. Tap any event for its rules, coordinators and registration.
+          {venues > 0
+            ? "What’s on, when and where, across every stage of the fest."
+            : "What’s on and when, across all three days. The stages are still under wraps: venues will be revealed soon."}{" "}
+          Tap any event for its rules, coordinators and registration.
         </p>
-        <p className="mt-5 hidden flex-wrap items-center gap-x-4 gap-y-2 font-taiganja text-[11px] uppercase tracking-[0.24em] text-[#c4bba7] md:flex md:justify-center lg:justify-start">
-          Fest time · IST
-          <Diamond />
-          {total} events
-          {venues > 0 && (
-            <>
-              <Diamond />
-              {venues} {venues === 1 ? "venue" : "venues"}
-            </>
-          )}
+        <p className="mt-5 hidden flex-wrap items-center gap-x-8 gap-y-2 font-taiganja text-[11px] uppercase tracking-[0.24em] text-[#c4bba7] md:flex md:justify-center lg:justify-start">
+          <span>{total} events</span>
+          <span>{venues > 0 ? `${venues} ${venues === 1 ? "venue" : "venues"}` : "Venues revealed soon"}</span>
         </p>
       </div>
 
@@ -330,7 +335,7 @@ function EmptyDay({ text }: { text: string }) {
   );
 }
 
-function Untimed({ events, venueName, indent }: { events: ScheduleEvent[]; venueName: (key: string | null) => string; indent: boolean }) {
+function Untimed({ events, venueName, indent, unrevealed }: { events: ScheduleEvent[]; venueName: (key: string | null) => string; indent: boolean; unrevealed: boolean }) {
   if (!events.length) return null;
   return (
     <div className={`mt-9 ${indent ? "md:pl-[140px]" : ""}`}>
@@ -350,7 +355,7 @@ function Untimed({ events, venueName, indent }: { events: ScheduleEvent[]; venue
                 </span>
                 <span className="sch-name mt-0.5 block font-display text-[22px] font-semibold leading-[1.05] md:text-[25px]">{e.name}</span>
                 <span className="mt-0.5 block text-[12px] text-parchment/60 md:text-[13px]">
-                  {e.venue ? venueName(e.venue) : "Venue TBA"} · time TBA
+                  {unrevealed ? "Time to be announced" : `${e.venue ? venueName(e.venue) : "Venue TBA"} · time TBA`}
                 </span>
               </span>
             </span>

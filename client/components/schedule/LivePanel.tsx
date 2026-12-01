@@ -55,10 +55,12 @@ export function LivePanel({
             <span className="flex items-center gap-3">
               <Medallion art={e.art} state="now" className="h-14 w-14 md:h-[62px] md:w-[62px]" />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 font-taiganja text-[9px] uppercase tracking-[0.2em] text-[#c9a86a]">
-                  <PinIcon size={11} />
-                  {venueName(e.venue)}
-                </span>
+                {venueName(e.venue) && (
+                  <span className="flex items-center gap-1.5 font-taiganja text-[9px] uppercase tracking-[0.2em] text-[#c9a86a]">
+                    <PinIcon size={11} />
+                    {venueName(e.venue)}
+                  </span>
+                )}
                 <span className="sch-name mt-1 block font-display text-[24px] font-semibold leading-[1.02] md:text-[26px]">{e.name}</span>
               </span>
             </span>
@@ -102,7 +104,7 @@ export function LivePanel({
                 <span className="min-w-0 flex-1">
                   <span className="sch-name block font-display text-[20px] font-semibold leading-[1.05] md:text-[21px]">{e.name}</span>
                   <span className="mt-0.5 block text-[12px] text-parchment/60 md:text-[12.5px]">
-                    {venueName(e.venue)} · in {durationLabel(e.start! - now.minutes)}
+                    {[venueName(e.venue), `in ${durationLabel(e.start! - now.minutes)}`].filter(Boolean).join(" · ")}
                   </span>
                 </span>
               </TransitionLink>
@@ -139,7 +141,7 @@ export function NowBar({ today, now, venueName }: { today: ScheduleDay; now: Fes
           <Medallion art={e.art} size={32} state="now" />
           <span>
             <span className="sch-name block font-display text-[17px] font-semibold leading-[1.05]">{e.name}</span>
-            <span className="block text-[11px] text-parchment/60">{venueName(e.venue)}</span>
+            {venueName(e.venue) && <span className="block text-[11px] text-parchment/60">{venueName(e.venue)}</span>}
           </span>
         </TransitionLink>
       ))}

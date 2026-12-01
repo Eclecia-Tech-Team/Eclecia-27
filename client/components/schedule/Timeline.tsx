@@ -295,11 +295,15 @@ function Row({ day, e, now, live, venue }: { day: ScheduleDay; e: ScheduleEvent;
                 {e.kind && <span className="hidden md:inline"> · {e.kind}</span>}
               </p>
               <p className="sch-name mt-1 font-display text-[23px] font-semibold leading-[1.02] md:text-[32px]">{e.name}</p>
-              <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-parchment/80 md:mt-2 md:gap-2 md:text-[14px]">
-                <PinIcon size={13} />
-                {venue}
-                {e.end !== null && <span className="md:hidden"> · till {clockLabel(e.end)}</span>}
-              </p>
+              {venue ? (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-parchment/80 md:mt-2 md:gap-2 md:text-[14px]">
+                  <PinIcon size={13} />
+                  {venue}
+                  {e.end !== null && <span className="md:hidden"> · till {clockLabel(e.end)}</span>}
+                </p>
+              ) : (
+                e.end !== null && <p className="mt-1.5 text-[12px] text-parchment/80 md:hidden">Till {clockLabel(e.end)}</p>
+              )}
             </div>
             <span aria-hidden className="hidden h-10 w-10 shrink-0 place-items-center rounded-full border border-gold/45 text-gold md:grid">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
