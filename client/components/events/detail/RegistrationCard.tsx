@@ -327,24 +327,37 @@ function SoloRegister({
   onRegister: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <p className="text-[15px] leading-relaxed text-parchment/75">
-        {confirming
-          ? `Register for ${event.name}? You can withdraw later from this page${event.isPaidEvent ? " until your fee is verified" : ""}.`
-          : "Solo event: one press and your seat is booked."}
-      </p>
-      {referral && <div className="w-full">{referral}</div>}
-      <div className="mt-1 flex items-center gap-6">
-        <GoldActionButton onClick={confirming ? onRegister : () => setConfirming(true)} disabled={busy} className="disabled:pointer-events-none disabled:opacity-50">
-          {busy ? "One moment…" : confirming ? "Confirm" : "Register"}
+  if (confirming) {
+    // The second step: a short recap of what they're signing up for, one clear Confirm, and a
+    // quiet way back stacked under it (not squeezed beside it).
+    return (
+      <div className="ev-confirm" role="group" aria-label={`Confirm registration for ${event.name}`}>
+        <p className="ev-confirm-kicker">Confirm your registration</p>
+        <p className="ev-confirm-name">{event.name}</p>
+        <p className="ev-confirm-note">
+          {event.isPaidEvent
+            ? `You'll pay the ₹${event.fees} fee next, with your registration ID. You can withdraw until it's verified.`
+            : "Free to enter. You can withdraw later from this page."}
+        </p>
+        {referral && <div className="w-full">{referral}</div>}
+        <GoldActionButton onClick={onRegister} disabled={busy} className="mt-2 disabled:pointer-events-none disabled:opacity-50">
+          {busy ? "One moment…" : "Confirm"}
         </GoldActionButton>
-        {confirming && !busy && (
-          <button type="button" onClick={() => setConfirming(false)} className="text-[13px] text-parchment/60 underline-offset-4 hover:text-gold hover:underline">
-            Cancel
+        {!busy && (
+          <button type="button" onClick={() => setConfirming(false)} className="ev-confirm-back">
+            Go back
           </button>
         )}
       </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-center gap-4 text-center">
+      <p className="text-[15px] leading-relaxed text-parchment/75">Solo event: one press and your seat is booked.</p>
+      {referral && <div className="w-full">{referral}</div>}
+      <GoldActionButton onClick={() => setConfirming(true)} disabled={busy} className="mt-1 disabled:pointer-events-none disabled:opacity-50">
+        Register
+      </GoldActionButton>
     </div>
   );
 }
