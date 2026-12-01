@@ -66,7 +66,11 @@ export function EventDetail({ data }: { data: EventPageData }) {
           ? { label: "Sign in", href: loginHref }
           : !viewer.profileComplete
             ? { label: "Finish profile", href: `/profile?returnTo=${encodeURIComponent(here)}` }
-            : { label: event.isTeamEvent ? "Register team" : "Register" };
+            : event.full
+                ? event.isTeamEvent
+                  ? { label: "Join a team", detail: "No new team slots left" }
+                  : null
+                : { label: event.isTeamEvent ? "Register team" : "Register" };
   // Where this visitor stands: decides the hero's button and the closing scene's line.
   const standing: Standing = results ? "results" : registered ? "registered" : !event.isActive ? "soon" : !viewer.signedIn ? "signin" : "open";
   const hosts = event.clubs.join(" × ");

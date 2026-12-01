@@ -9,7 +9,7 @@ import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
 import { eventLookup, getAtlasCategories } from "@/lib/events";
-import { registrationLive } from "@/lib/registration";
+import { isEventFull, registrationLive } from "@/lib/registration";
 import type { IEvent } from "@/types/interface";
 
 /** Everything the event page renders, as plain serialisable data. */
@@ -32,6 +32,8 @@ export interface EventPageData {
     maxMembers: number;
     isActive: boolean;
     isPaidEvent: boolean;
+    /** The registration cap is reached: no new solo entries / no new teams (joining a team still works). */
+    full: boolean;
     fees: number;
     prizePool: string;
     doc: string;
@@ -80,7 +82,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
   if (!record) return null;
 
   const now = new Date();
-  const [categories, noticeDocs, viewer, result, siteOpen] = await Promise.all([
+  const [categories, noticeDocs, viewer, result, siteOpen, full] = await Promise.all([
     getAtlasCategories(),
     EventNotice.find({
       $and: [
@@ -94,6 +96,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
     userId ? loadViewer(record, userId) : null,
     EventResult.findOne({ eventId: record._id, isPublished: true }).select("entries").lean<{ entries: IResultEntry[] } | null>(),
     registrationLive(),
+    isEventFull(record),
   ]);
 
   const category = categories.find((c) => c.name === record.category) ?? null;
@@ -120,6 +123,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
       // Closed everywhere until the site-wide switch is on.
       isActive: record.isActive && siteOpen,
       isPaidEvent: record.isPaidEvent,
+      full,
       fees: record.fees ?? 0,
       prizePool: record.prizePool ?? "TBD",
       doc: record.doc ?? "",

@@ -67,7 +67,7 @@ export async function loadRegistrant(eventId: string): Promise<Registrant | Next
  * Seats left under `teamLimit`: counted as solo registrations for solo events
  * and as teams for team events (one team is one entry). Unlimited if unset.
  */
-export async function isEventFull(event: IEventDocument) {
+export async function isEventFull(event: Pick<IEventDocument, "teamLimit" | "isTeamEvent"> & { _id: unknown }) {
   if (!event.teamLimit) return false;
   const taken = event.isTeamEvent
     ? await Team.countDocuments({ eventId: event._id })

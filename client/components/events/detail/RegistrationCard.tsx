@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useId, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useCallback, useState, useEffect, useId, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoldActionButton, GoldButton } from "@/components/common/GoldButton";
 import { ASSETS } from "@/constants/assets";
@@ -21,6 +22,7 @@ export function RegistrationCard({ event, viewer, ended = false }: Props) {
   const searchParams = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
+  const clearMessage = useCallback(() => setMessage(null), []);
   const [refCode, setRefCode] = useState<string>(() => {
     const queryRef = searchParams.get("ref") || searchParams.get("refCode");
     if (queryRef) {
@@ -224,11 +226,7 @@ export function RegistrationCard({ event, viewer, ended = false }: Props) {
           )}
         </p>
       </header>
-      {message && (
-        <p role={message.tone === "error" ? "alert" : "status"} className="ev-reg-message" data-tone={message.tone}>
-          {message.text}
-        </p>
-      )}
+      {message && <Toast key={message.text + message.tone} message={message} onDone={clearMessage} />}
       {/* Before they can register (signed out, profile, closed): show that the referral is remembered.
           Once they can, the editable field sits above the register button instead. */}
       {!viewer.registration && refCode && !canRegister && (
@@ -327,6 +325,16 @@ function SoloRegister({
   onRegister: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  if (event.full) {
+    return (
+      <div className="flex flex-col items-center gap-4 text-center">
+        <p className="text-[15px] leading-relaxed text-parchment/75">Every place is taken. Watch the notices on this page in case a spot opens up.</p>
+        <GoldActionButton disabled className="mt-1 disabled:pointer-events-none disabled:opacity-50">
+          Event full
+        </GoldActionButton>
+      </div>
+    );
+  }
   if (confirming) {
     // The second step: a short recap of what they're signing up for, one clear Confirm, and a
     // quiet way back stacked under it (not squeezed beside it).
@@ -359,6 +367,36 @@ function SoloRegister({
         Register
       </GoldActionButton>
     </div>
+  );
+}
+
+/**
+ * The outcome of a registration action as a toast at the bottom of the screen (above the phone
+ * bar), where it is seen whatever part of the card the visitor pressed. Portalled to <body> so the
+ * card's reveal transform can't pin it inside the card. Errors stay a little longer.
+ */
+function Toast({ message, onDone }: { message: NonNullable<Message>; onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const stay = message.tone === "error" ? 6000 : 4500;
+    const t1 = window.setTimeout(() => setLeaving(true), stay);
+    const t2 = window.setTimeout(onDone, stay + 320);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [message, onDone]);
+  return createPortal(
+    <div role={message.tone === "error" ? "alert" : "status"} className="ev-toast" data-tone={message.tone} data-leaving={leaving || undefined}>
+      <span className="ev-toast-mark" aria-hidden>
+        {message.tone === "error" ? "!" : "\u2713"}
+      </span>
+      <span className="ev-toast-text">{message.text}</span>
+      <button type="button" className="ev-toast-x" onClick={onDone} aria-label="Dismiss">
+        {"\u00d7"}
+      </button>
+    </div>,
+    document.body,
   );
 }
 
@@ -468,7 +506,8 @@ function TeamForms({
   onCreate: (teamName: string) => void;
   onJoin: (teamCode: string) => void;
 }) {
-  const [tab, setTab] = useState<"create" | "join">("create");
+  // Cap reached: no new teams, so Create is disabled and the form opens on Join.
+  const [tab, setTab] = useState<"create" | "join">(event.full ? "join" : "create");
   const [teamName, setTeamName] = useState("");
   const [teamCode, setTeamCode] = useState("");
   const submit = (e: FormEvent) => {
@@ -490,6 +529,8 @@ function TeamForms({
             type="button"
             role="tab"
             aria-selected={tab === t}
+            disabled={t === "create" && event.full}
+            title={t === "create" && event.full ? "No new team slots left" : undefined}
             onClick={() => setTab(t)}
             className="ev-tab"
           >
@@ -497,6 +538,9 @@ function TeamForms({
           </button>
         ))}
       </div>
+      {event.full && (
+        <p className="ev-full-note">No new team slots left. You can still join a team that has room.</p>
+      )}
       <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
         {tab === "create" ? (
           <label className="flex flex-col gap-2">

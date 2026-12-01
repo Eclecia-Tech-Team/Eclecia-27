@@ -1838,3 +1838,28 @@ a:hover > .ev-call { background: rgba(217, 164, 65, 0.14); border-color: var(--g
 .ev-confirm-back { padding: 6px 10px; font-family: var(--font-taiganja), Georgia, serif; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(236, 228, 210, 0.55); transition: color 0.2s; }
 .ev-confirm-back:hover { color: #f4d696; }
 .ev-confirm-back:focus-visible { outline: 1px solid rgba(240, 201, 109, 0.6); outline-offset: 2px; }
+
+/* Registration cap reached. */
+.ev-tab:disabled { opacity: 0.38; cursor: not-allowed; }
+.ev-full-note { margin-top: 14px; text-align: center; font-size: 13.5px; line-height: 1.5; color: #f6b7ab; }
+
+/* Registration toasts: bottom centre, above the phone bar; red edge for errors. */
+@keyframes ev-toast-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+@keyframes ev-toast-out { to { opacity: 0; transform: translate(-50%, 10px); } }
+.ev-toast {
+  position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 130;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(92vw, 440px);
+  padding: 12px 12px 12px 14px; transform: translateX(-50%);
+  border: 1px solid rgba(217, 164, 65, 0.55); background: linear-gradient(180deg, rgba(20, 17, 12, 0.97), rgba(8, 9, 11, 0.98));
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.9); color: rgba(236, 228, 210, 0.92); font-size: 14px; line-height: 1.45;
+  animation: ev-toast-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ev-toast[data-leaving] { animation: ev-toast-out 0.3s ease both; }
+.ev-toast[data-tone="error"] { border-color: rgba(232, 120, 100, 0.6); }
+.ev-toast-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid currentColor; font-size: 12px; color: #f0c96d; }
+.ev-toast[data-tone="error"] .ev-toast-mark { color: #f6b7ab; }
+.ev-toast-text { min-width: 0; }
+.ev-toast-x { flex: none; padding: 0 4px; font-size: 18px; line-height: 1; color: rgba(236, 228, 210, 0.5); }
+.ev-toast-x:hover { color: #f4d696; }
+@media (min-width: 1024px) { .ev-toast { bottom: 32px; } }
+@media (prefers-reduced-motion: reduce) { .ev-toast, .ev-toast[data-leaving] { animation: none; } }
