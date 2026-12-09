@@ -133,26 +133,46 @@ function Overlay({
   );
 }
 
-function Eyebrow({ children }: { children: ReactNode }) {
+function Eyebrow({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <p className="font-taiganja text-[13px] uppercase tracking-[0.35em] text-gold/80 text-balance">
+    <p
+      className={`font-taiganja text-[13px] uppercase tracking-[0.35em] text-gold/80 text-balance ${className}`}
+    >
       {children}
     </p>
   );
 }
 
 /** Lotus divider (assets-src/divider.png). The PNG has generous padding, hence the negative margins. */
-function Ornament({ compact = false }: { compact?: boolean }) {
+function Ornament({
+  compact = false,
+  className = "",
+}: {
+  compact?: boolean;
+  className?: string;
+}) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={ASSETS.cloudinary.divider}
       alt=""
       draggable={false}
-      className={`pointer-events-none max-w-none select-none ${compact ? "-my-6 w-70" : "-my-9 w-130"}`}
+      className={`pointer-events-none max-w-none select-none ${compact ? "-my-6 w-70" : "-my-9 w-130"} ${className}`}
     />
   );
 }
+
+/**
+ * Phones (< sm) get the full-size gold button even in compact panels: a
+ * comfortable tap target. Tablets keep `sm`, since their panels are scaled up.
+ */
+const PHONE_BTN = "max-sm:px-10 max-sm:py-3.5 max-sm:text-[12px]";
 
 function Title({
   children,
@@ -657,13 +677,13 @@ export function FinaleSection({
       compact={compact}
     >
       <div
-        className={`flex w-full flex-col items-center ${compact ? "gap-3" : "gap-4"}`}
+        className={`flex w-full flex-col items-center ${compact ? "gap-3 max-sm:gap-4" : "gap-4"}`}
       >
-        <Eyebrow>Eclecia&rsquo;27</Eyebrow>
+        <Eyebrow className="max-sm:text-[15px]">Eclecia&rsquo;27</Eyebrow>
         <h2
           className={`font-display font-semibold leading-tight tracking-[-0.015em] text-parchment ${
             compact
-              ? "text-[clamp(20px,6.4vw,24px)] text-balance px-2"
+              ? "text-[clamp(20px,6.4vw,24px)] text-balance px-2 max-sm:px-0 max-sm:text-[clamp(30px,9.6vw,42px)] max-sm:leading-[1.05]"
               : "text-[48px] whitespace-nowrap"
           }`}
         >
@@ -672,9 +692,13 @@ export function FinaleSection({
             igniting culture.
           </em>
         </h2>
-        <Ornament compact={compact} />
-        <div className="mt-4 flex items-center justify-center">
-          <GoldButton href="/register" size={compact ? "sm" : "md"}>
+        <Ornament compact={compact} className="max-sm:w-80" />
+        <div className="mt-4 flex items-center justify-center max-sm:mt-3">
+          <GoldButton
+            href="/register"
+            size={compact ? "sm" : "md"}
+            className={PHONE_BTN}
+          >
             Join Us
           </GoldButton>
         </div>
@@ -708,21 +732,13 @@ export function DuskSection({
         className={`flex w-full flex-col items-center text-center ${compact ? "gap-3" : "gap-4"}`}
       >
         {/* <Eyebrow>About the fest</Eyebrow> */}
-        <h2
-          className={`font-display font-semibold leading-tight tracking-[-0.015em] text-parchment ${
-            compact ? "text-[26px]" : "text-[44px]"
-          }`}
-        >
+        <h2 className={duskHeading(compact)}>
           Three days.{" "}
           <em className="font-nasyhama font-normal italic text-gold">
             One stage.
           </em>
         </h2>
-        <h2
-          className={`font-display font-semibold leading-tight tracking-[-0.015em] text-parchment ${
-            compact ? "text-[26px]" : "text-[44px]"
-          }`}
-        >
+        <h2 className={duskHeading(compact)}>
           The Storm Returns.{" "}
           <em className="font-nasyhama font-normal italic text-gold">
             Reclaim the Throne.
@@ -730,13 +746,44 @@ export function DuskSection({
         </h2>
         <p
           className={`max-w-[46ch] leading-relaxed text-parchment/75 ${
-            compact ? "text-[14px]" : "text-[17px]"
+            compact
+              ? // Phones: justified, last line centred, so the block keeps the panel's axis.
+                "text-[14px] max-sm:text-justify max-sm:hyphens-auto max-sm:[text-align-last:center]"
+              : "text-[17px]"
           }`}
         >
           Eclecia is the annual cultural fest of Heritage Institute of
           Technology, Kolkata: music, dance, drama, art and a whole lot more.
         </p>
+        {/* Phones and tablets only: desktop has the header nav right there. */}
+        {compact && <ExploreEvents />}
       </div>
     </Overlay>
+  );
+}
+
+const duskHeading = (compact?: boolean) =>
+  `font-display font-semibold leading-tight tracking-[-0.015em] text-parchment ${
+    compact
+      ? // Phones: one step under the 40px section titles, as there are two lines of it.
+        "text-[26px] max-sm:text-[30px] max-sm:leading-[1.12] text-balance"
+      : "text-[44px]"
+  }`;
+
+/** The call to action under the eclipse: a hairline gold frame with an arrow. */
+function ExploreEvents() {
+  return (
+    <div className="mt-3 flex items-center justify-center max-sm:mt-5">
+      <GoldButton
+        href="/events"
+        variant="ghost"
+        size="sm"
+        className="max-sm:px-9 max-sm:py-3 max-sm:text-[11px]"
+      >
+        <span className="flex items-center gap-3">
+          Explore Events
+        </span>
+      </GoldButton>
+    </div>
   );
 }

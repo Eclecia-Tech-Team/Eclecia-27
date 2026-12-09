@@ -256,18 +256,19 @@ export const sceneConfig = {
       minisun: { x: 756, y: 1100, w: 76 },
       suncover: { x: 671, y: -1400, w: 1672, rotate: 0 },
       // Moon shrinks a touch so the two banners fit beside it inside the
-      // ~400 frame px visible on a phone (x ≈ 556..956).
-      rays: { x: 756, y: 330, w: 196 },
-      moon: { x: 756, y: 330, w: 200, rotate: 90 },
-      bannerL: { x: 610, y: 330, w: 180 },
-      bannerR: { x: 902, y: 330, w: 180, flipX: true },
+      // ~400 frame px visible on a phone (x ≈ 556..956). Kept high, just
+      // under the header, so the copy and the two CTAs fit below the banners.
+      rays: { x: 756, y: 280, w: 196 },
+      moon: { x: 756, y: 280, w: 200, rotate: 90 },
+      bannerL: { x: 610, y: 285, w: 180 },
+      bannerR: { x: 902, y: 285, w: 180, flipX: true },
     },
     finale: {
       mainart: { x: 756, y: 1750, w: 486 },
       minisun: { x: 756, y: 1100, w: 76 },
       suncover: { x: 671, y: -1400, w: 1672, rotate: 0 },
-      rays: { x: 756, y: 560, w: 276 },
-      moon: { x: 756, y: 560, w: 280, rotate: 110 },
+      rays: { x: 756, y: 556, w: 306 },
+      moon: { x: 756, y: 556, w: 310, rotate: 110 },
       // Banners lift straight back out of view.
       bannerL: { x: 610, y: -520, w: 180 },
       bannerR: { x: 902, y: -520, w: 180, flipX: true },
@@ -302,8 +303,8 @@ export const sceneConfig = {
     hero: { x: 0.05, y: 0.76, w: 0.9 },
     stats: { x: 0.06, y: 0.58, w: 0.88 },
     dates: { x: 0.05, y: 0.58, w: 0.9 },
-    dusk: { x: 0.06, y: 0.7, w: 0.88 },
-    finale: { x: 0.06, y: 0.26, w: 0.88 },
+    dusk: { x: 0.06, y: 0.71, w: 0.88 },
+    finale: { x: 0.06, y: 0.3, w: 0.88 },
   },
 
   /** ---- Text overlays (fixed) ---- */
