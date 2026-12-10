@@ -129,14 +129,17 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                     <DayTab key={d.date} d={d} selected={d.date === day.date} isToday={live && d.date === now.date} onPick={() => pickDay(d.date)} />
                   ))}
                 </div>
-                <div role="group" aria-label="View" className="flex gap-7 lg:pb-9 lg:pr-4">
-                  <GoldActionButton size="sm" variant={view === "timeline" ? "solid" : "ghost"} aria-pressed={view === "timeline"} onClick={() => setView("timeline")}>
-                    Timeline
-                  </GoldActionButton>
-                  <GoldActionButton size="sm" variant={view === "venue" ? "solid" : "ghost"} aria-pressed={view === "venue"} onClick={() => setView("venue")}>
-                    By venue
-                  </GoldActionButton>
-                </div>
+                {/* No venues set yet: only the timeline, so no Timeline / By venue switch. */}
+                {data.venues.length > 0 && (
+                  <div role="group" aria-label="View" className="flex gap-7 lg:pb-9 lg:pr-4">
+                    <GoldActionButton size="sm" variant={view === "timeline" ? "solid" : "ghost"} aria-pressed={view === "timeline"} onClick={() => setView("timeline")}>
+                      Timeline
+                    </GoldActionButton>
+                    <GoldActionButton size="sm" variant={view === "venue" ? "solid" : "ghost"} aria-pressed={view === "venue"} onClick={() => setView("venue")}>
+                      By venue
+                    </GoldActionButton>
+                  </div>
+                )}
               </section>
 
               {/* The day, and the live panel beside it */}
