@@ -19,58 +19,61 @@ const STEPS: Step[] = [
   {
     title: "Sign in and complete your profile",
     points: [
-      "Sign in, or create an account with your email. One account per person.",
-      "Add your full name, phone and college. You can't register without them.",
-      "Your profile dashboard holds your events, teams, payment status and entry pass.",
+      "You need an Eclecia account to register. Sign in, or create one with your email.",
+      "Fill in your full name, phone number and college on your profile. Coordinators use these, and you can't register until they're done.",
+      "One account per person. Your profile dashboard is where you'll find everything after this: your events, your teams, your payment status and your entry pass.",
     ],
   },
   {
-    title: "Register",
+    title: "Register for an event",
     points: [
       <>
-        <strong>Solo:</strong> press Register, then Confirm.
+        <strong>Solo events:</strong> press Register on the event page, then Confirm.
       </>,
       <>
-        <strong>Team:</strong> one person creates the team and becomes its leader, then shares the team code (<code>ECL-…</code>). Others join with it.
+        <strong>Team events:</strong> one person creates the team and gets a team code (like <code>ECL-XXXXXX</code>). Everyone else joins with that code. The person who
+        creates the team is its leader.
       </>,
-      "Each event sets its team size; a team competes once it reaches the minimum.",
-      "One registration per event, solo or in one team. Referral codes are optional.",
+      "Each event sets its own team size. A team can compete, and pay, only once it has the minimum number of members.",
+      "You can register for an event only once, either solo or in one team.",
+      "Got a referral code from a campus ambassador? Add it before you register. It's optional.",
     ],
   },
   {
     title: "Your registration ID",
     points: [
       <>
-        Every registration gets one (<code>REG-…</code>): on the event page, your profile and the confirmation email.
+        Every registration gets its own registration ID (like <code>REG-XXXXXX</code>). You&apos;ll find it on the event page, on your profile dashboard and in the confirmation email.
       </>,
-      "For teams, only the leader's ID is used to pay.",
+      "For team events, only the team leader's registration ID is used to pay. Members don't pay.",
     ],
   },
   {
-    title: "Pay the fee (paid events)",
-    flow: ["Press Pay now", "Enter your registration ID", "Check details and pay"],
+    title: "Pay the entry fee (paid events only)",
+    flow: ["Press Pay now", "Enter your registration ID", "Check your details and pay"],
     points: [
-      "Solo: you pay. Team: the leader pays once for everyone.",
-      "Your details (and your team's) fill in from your ID on the payment page.",
-      "Member IDs won't work there. Free events need no payment.",
-      "Confirmation takes 24 to 48 hours. Until then it shows “Yet to be verified” on your profile.",
-      "Don't pay twice. If it shows “Payment failed”, press Pay now again.",
+      "Solo registrants pay for themselves. For a team, the leader pays once for the whole team.",
+      "A team's Pay now button appears only once the team has the minimum number of members. Until then, the event page tells you how many more members you need.",
+      "Pay now is on the event page and in your profile's Events tab, and the confirmation email links you to the event page. It opens the payment page: enter your registration ID there and your name, email, phone, college, the event and the fee fill in on their own (for a team, the team name and members too). Check them, then pay.",
+      "A team member's registration ID won't work on the payment page, and free events need no payment.",
+      "Payment confirmation is processed within 24 to 48 hours of paying. Until then your registration shows as \u201cYet to be verified\u201d. Once it's confirmed, it shows \u201cPayment verified\u201d on the event page and on your profile dashboard.",
+      "Please don't pay twice for the same registration. If it ever shows \u201cPayment failed\u201d, use Pay now again.",
     ],
   },
   {
-    title: "Changes",
+    title: "Changing your registration",
     points: [
-      "Withdraw a solo registration until its fee is verified.",
-      "Members can leave until the team has paid; leaders rename the team and remove members from the profile.",
-      "A team is locked once its payment is verified.",
+      "You can withdraw a solo registration as long as its fee hasn't been verified.",
+      "Team members can leave a team as long as the team's payment hasn't been verified. Leaders can rename the team and remove members from the profile dashboard.",
+      "Once a team's payment is verified, the team is locked: members can no longer leave or be removed.",
     ],
   },
   {
     title: "On the day",
     points: [
-      "Show the QR code from your profile's entry pass at the gate.",
-      "The pass covers your registered events, not the artist performance nights.",
-      "Watch each event's notices for timing and venue changes.",
+      "Your entry pass, with its QR code, is on your profile dashboard once your profile is complete. Show the QR code at the gate.",
+      "The pass is your entry to the events you've registered for. It does not admit you to the artist performance nights.",
+      "Keep an eye on the notices on each event's page. Changes to timings or venues are posted there first.",
     ],
   },
 ];
