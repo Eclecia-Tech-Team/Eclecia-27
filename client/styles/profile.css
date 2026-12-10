@@ -692,6 +692,12 @@ a.pf-row-name:hover { color: #f0c96d; }
 /* Codes (team code, registration ID): gold serif, no box. Click to copy.
    The generator leaves out look-alikes (0/O, 1/I/L), so the serif stays unambiguous. */
 .pf-code { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 100%; }
+/* "Pay now" (a gold button) under the ID the viewer pays with; the right margin keeps the
+   button's finial tip inside the column. */
+.pf-pay { display: block; margin: 12px 10px 0 0; }
+/* A team still short of members: in place of Pay now, a quiet line to the event page to fill it. */
+.pf-pay-wait { display: block; margin-top: 10px; font-family: var(--font-cormorant), Georgia, serif; font-size: 14px; font-style: italic; color: rgba(244, 214, 150, 0.85); text-decoration: underline; text-decoration-color: rgba(217, 164, 65, 0.4); text-underline-offset: 3px; }
+.pf-pay-wait:hover { color: #f4d696; }
 .pf-code-label {
   font-family: var(--font-taiganja), Georgia, serif;
   font-size: 9px;
@@ -782,6 +788,9 @@ a.pf-row-name:hover { color: #f0c96d; }
 
   .pf-row-side { grid-column: 1 / -1; align-items: flex-end; gap: 10px; }
   .pf-row-side:not(:has(.pf-code)) { display: none; }
+  /* Something to pay: the button on the left, the ID on the right, on one line. */
+  .pf-row-side:has(.pf-pay) { flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+  .pf-row-side .pf-pay { margin: 0 0 0 10px; }
   .pf-code { gap: 1px; }
   .pf-code-label { font-size: 8px; letter-spacing: 0.2em; }
   .pf-code-line { gap: 8px; }

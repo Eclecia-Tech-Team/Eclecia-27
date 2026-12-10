@@ -10,6 +10,7 @@ import { atlasArt } from "@/constants/events";
 import { depth } from "@/lib/depth";
 import type { EventPageData } from "@/lib/event-page";
 import { entryOf, formatOf, known } from "@/lib/event-format";
+import { PAYMENT_URL } from "@/constants/payment";
 import { EventStage } from "./EventWorld";
 import { JumpLink, MobileRegisterBar, RevealOnScroll, StageArrival, WorldLink } from "./PageActions";
 import { RegistrationCard } from "./RegistrationCard";
@@ -34,17 +35,38 @@ import "@/styles/event-page.css";
 export function EventDetail({ data }: { data: EventPageData }) {
   const { event, category, siblings, notices, results, viewer } = data;
   const registered = Boolean(viewer.registration);
-  const canSignUp = event.isActive && !registered;
   const format = formatOf(event);
   const entry = entryOf(event);
   const here = `/events/${event.slug}`;
   const loginHref = `/login?callbackUrl=${encodeURIComponent(here)}`;
-  // Phone bar: the visitor's next step, matching what the registration card asks for.
-  const nextStep: { label: string; href?: string } = !viewer.signedIn
-    ? { label: "Sign in", href: loginHref }
-    : !viewer.profileComplete
-      ? { label: "Finish profile", href: `/profile?returnTo=${encodeURIComponent(here)}` }
-      : { label: event.isTeamEvent ? "Register team" : "Register" };
+  // Registered for a paid event and the one who pays (solo, or the team's leader), with the fee not yet verified.
+  const { registration, team } = viewer;
+  const owesPayment = Boolean(
+    registration &&
+      event.isPaidEvent &&
+      (team ? team.isLeader && team.paymentStatus !== "completed" : !registration.verified),
+  );
+  // The fee is in: the team's payment for a team event, the entry's own otherwise.
+  const paidUp = team ? team.paymentStatus === "completed" : Boolean(registration?.verified);
+  // A team below the event's minimum can't pay yet: it has to fill up first.
+  const short = team ? Math.max(0, event.minMembers - team.members.length) : 0;
+  // Phone bar: the visitor's next step, matching what the registration card asks for. Registered
+  // visitors keep it too: "Pay now" while they owe the fee, "View your registration" otherwise.
+  const nextStep: { label: string; detail?: string; href?: string; external?: boolean; to?: string } | null = results
+    ? { label: "See the results", to: "results" }
+    : registered
+      ? owesPayment
+        ? short > 0
+          ? { label: "Add members", detail: short === 1 ? "1 more member needed" : `${short} more members needed` }
+          : { label: "Pay now", detail: "Payment yet to be verified", href: PAYMENT_URL, external: true }
+        : { label: "View registration", detail: short > 0 ? `${short} more ${short === 1 ? "member" : "members"} needed` : !event.isPaidEvent || paidUp ? "Registration confirmed" : "Payment yet to be verified" }
+      : !event.isActive
+        ? null
+        : !viewer.signedIn
+          ? { label: "Sign in", href: loginHref }
+          : !viewer.profileComplete
+            ? { label: "Finish profile", href: `/profile?returnTo=${encodeURIComponent(here)}` }
+            : { label: event.isTeamEvent ? "Register team" : "Register" };
   // Where this visitor stands: decides the hero's button and the closing scene's line.
   const standing: Standing = results ? "results" : registered ? "registered" : !event.isActive ? "soon" : !viewer.signedIn ? "signin" : "open";
   const hosts = event.clubs.join(" × ");
@@ -189,7 +211,16 @@ export function EventDetail({ data }: { data: EventPageData }) {
         <StageArrival />
         {/* How registration and payment work: opens once per session, and from the registration card. */}
         <RegistrationGuide />
-        {canSignUp && <MobileRegisterBar name={event.name} detail={`${format} · ${entry.value}`} label={nextStep.label} href={nextStep.href} />}
+        {nextStep && (
+          <MobileRegisterBar
+            name={event.name}
+            detail={nextStep.detail ?? `${format} · ${entry.value}`}
+            label={nextStep.label}
+            href={nextStep.href}
+            external={nextStep.external}
+            to={nextStep.to}
+          />
+        )}
         <SiteFooter />
       </div>
     </PageFade>

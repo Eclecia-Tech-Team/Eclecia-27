@@ -196,10 +196,12 @@ export default function TeamsTab() {
                   ? { tone: "wait", text: `Needs ${min - teamSize} more` }
                   : { tone: "ok", text: "Confirmed" }
                 : team.paymentStatus === "completed"
-                  ? { tone: "ok", text: "Paid" }
+                  ? { tone: "ok", text: "Payment verified" }
                   : team.paymentStatus === "failed"
                     ? { tone: "bad", text: "Payment failed" }
-                    : { tone: "wait", text: "Payment pending" };
+                    : teamSize < min
+                      ? { tone: "wait", text: `Needs ${min - teamSize} more` }
+                      : { tone: "wait", text: "Yet to be verified" };
               const leader = team.members?.find((m) => m.isLeader);
               const viewerIsLeader = Boolean(currentUserId) && leader?._id === currentUserId;
               const locked = paid && team.paymentStatus === "completed";

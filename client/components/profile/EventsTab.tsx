@@ -7,6 +7,7 @@ import CopyCode from "./CopyCode";
 import TabHeading from "./TabHeading";
 import type { Registration } from "@/types/interface";
 import { whenText } from "@/constants/schedule";
+import { PayLink } from "./PayLink";
 import { TransitionLink } from "@/components/common/TransitionLink";
 import { GoldButton } from "@/components/common/GoldButton";
 import { ART, Medallion } from "@/components/schedule/bits";
@@ -164,7 +165,21 @@ export default function EventsTab() {
                   time && { Icon: Clock, text: shortTime(time) },
                   venue && { Icon: MapPin, text: venue },
                 ].filter(Boolean) as { Icon: typeof Clock; text: string }[];
-                const unpaid = Boolean(ev.isPaidEvent) && !reg.verified;
+                const paid = Boolean(ev.isPaidEvent);
+                const payment = reg.payment ?? (reg.verified ? "verified" : "pending");
+                // Same reading as the Teams tab: a team event follows the team's payment.
+                const status = !paid
+                  ? (reg.membersShort ?? 0) > 0
+                    ? { tone: "wait", text: `Needs ${reg.membersShort} more` }
+                    : { tone: "ok", text: "Confirmed" }
+                  : payment === "verified"
+                    ? { tone: "ok", text: "Payment verified" }
+                    : payment === "failed"
+                      ? { tone: "bad", text: "Payment failed" }
+                      : (reg.membersShort ?? 0) > 0
+                        ? { tone: "wait", text: `Needs ${reg.membersShort} more` }
+                        : { tone: "wait", text: "Yet to be verified" };
+                const unpaid = paid && payment !== "verified";
                 const idLabel = !unpaid
                   ? "Registration ID"
                   : reg.isPayer
@@ -175,9 +190,9 @@ export default function EventsTab() {
                   <span
                     className="pf-seal"
                     data-place={place}
-                    data-tone={reg.verified ? "ok" : "wait"}
+                    data-tone={status.tone}
                   >
-                    {reg.verified ? "Confirmed" : "Payment pending"}
+                    {status.text}
                   </span>
                 );
                 return (
@@ -262,6 +277,12 @@ export default function EventsTab() {
                       {reg.registrationCode && (
                         <CopyCode code={reg.registrationCode} label={idLabel} />
                       )}
+                      {unpaid && reg.isPayer && (reg.membersShort ?? 0) > 0 && (
+                        <a href={href} className="pf-pay-wait">
+                          Add {reg.membersShort === 1 ? "1 more member" : `${reg.membersShort} more members`} to pay
+                        </a>
+                      )}
+                      {unpaid && reg.isPayer && !(reg.membersShort ?? 0) && <PayLink />}
                     </div>
                   </li>
                 );

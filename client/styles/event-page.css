@@ -1008,6 +1008,27 @@
 
 /* Fields: a gold underline, no box. */
 .ev-input {
+/* Settled entry: a crowning line at the very top of the registration card. The words carry a slow
+   light sweeping through green and gold, between two hairlines that end in diamonds. */
+.ev-reg-seal {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 18px;
+}
+.ev-reg-seal::before,
+.ev-reg-seal::after {
+  content: ""; flex: 1; max-width: 72px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(169, 219, 178, 0.8));
+  mask: radial-gradient(circle at 100% 50%, #000 3px, transparent 3.5px) right / 8px 8px no-repeat, linear-gradient(#000, #000);
+}
+.ev-reg-seal::after { background: linear-gradient(270deg, transparent, rgba(169, 219, 178, 0.8)); }
+.ev-reg-seal-text {
+  position: relative;
+  font-family: var(--font-taiganja), Georgia, serif; font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
+  background: linear-gradient(100deg, #8fd19c 0%, #a6dcae 35%, #e6c06a 50%, #a6dcae 65%, #8fd19c 100%) 0 0 / 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: ev-seal-sheen 5s ease-in-out infinite;
+}
+@keyframes ev-seal-sheen { 0%, 40% { background-position: 100% 0; } 100% { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-reg-seal-text { animation: none; } }
   width: 100%;
   border: 0;
   border-bottom: 1px solid rgba(217, 164, 65, 0.35);

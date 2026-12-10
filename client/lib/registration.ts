@@ -102,6 +102,8 @@ export function confirmByMail(
   const when = whenText(event);
   void sendEventRegistrationEmail(user.email, {
     registrationCode,
+    eventSlug: event.slug,
+    minMembers: team ? event.minMembersPerTeam : undefined,
     // Members don't pay; only solo registrants and leaders get the "use this to pay" line.
     isPayer: !team || team.isTeamLeader,
     isPaidEvent: event.isPaidEvent,
@@ -112,7 +114,7 @@ export function confirmByMail(
     teamCode: team?.teamCode,
     isTeamLeader: team?.isTeamLeader,
     venue: event.venue && event.venue !== "TBA" ? event.venue : undefined,
-    schedule: [when.date, when.time].filter(Boolean).join(", ") || undefined,
+    schedule: when.date ? `${when.date}, ${when.time ?? "time to be announced"}` : undefined,
   }).catch((err) => console.error("[registration] mail_failed", err));
 }
 

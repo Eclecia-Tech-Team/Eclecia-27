@@ -209,7 +209,23 @@ export function StageArrival() {
  * registration card is off screen. Hides when the hero's button, the card, the
  * closing scene's button or the footer is in view.
  */
-export function MobileRegisterBar({ name, detail, label, href }: { name: string; detail: string; label: string; href?: string }) {
+export function MobileRegisterBar({
+  name,
+  detail,
+  label,
+  href,
+  external,
+  to = "register",
+}: {
+  name: string;
+  detail: string;
+  label: string;
+  /** A page to go to (sign-in, profile) or, with external, the payment page in a new tab. */
+  href?: string;
+  external?: boolean;
+  /** Otherwise, the section of this page to glide to. */
+  to?: string;
+}) {
   const [hidden, setHidden] = useState(true);
 
   useEffect(() => {
@@ -241,13 +257,13 @@ export function MobileRegisterBar({ name, detail, label, href }: { name: string;
           <p className="truncate font-display text-[19px] font-semibold leading-tight text-parchment">{name}</p>
           <p className="ev-label mt-1 truncate">{detail}</p>
         </div>
-        {/* Signed out / profile unfinished: go straight there. Otherwise bring the card into view. */}
+        {/* Signed out / profile unfinished / fee to pay: go there. Otherwise bring the card (or the results) into view. */}
         {href ? (
-          <GoldButton href={href} size="sm" className="shrink-0">
+          <GoldButton href={href} size="sm" className="shrink-0" {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
             {label}
           </GoldButton>
         ) : (
-          <GoldActionButton size="sm" className="shrink-0" onClick={() => jump("register")}>
+          <GoldActionButton size="sm" className="shrink-0" onClick={() => jump(to)}>
             {label}
           </GoldActionButton>
         )}

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { GoldActionButton, GoldButton } from "@/components/common/GoldButton";
 import { ASSETS } from "@/constants/assets";
 import { entryOf, formatOf } from "@/lib/event-format";
+import { PAYMENT_CHECK_NOTE, PAYMENT_URL } from "@/constants/payment";
 import { RegistrationGuideLink } from "./RegistrationGuide";
 import type { EventPageData } from "@/lib/event-page";
 
@@ -107,6 +108,16 @@ export function RegistrationCard({ event, viewer, ended = false }: Props) {
             ? ["Registration", "Gather your constellation"]
             : ["Registration", "Claim your place on stage"];
 
+  // Settled: the fee is in (or there is none) and a team has its minimum. Shown at the card's head.
+  const settled = Boolean(
+    registration &&
+      (team
+        ? event.isPaidEvent
+          ? team.paymentStatus === "completed"
+          : team.members.length >= event.minMembers
+        : !event.isPaidEvent || registration.verified),
+  );
+
   let body: ReactNode;
   if (registration) {
     body = team ? (
@@ -187,6 +198,11 @@ export function RegistrationCard({ event, viewer, ended = false }: Props) {
         <img className="ev-card-sun" src={ASSETS.cloudinary.minisun} alt="" draggable={false} />
       </span>
       <header className="ev-reg-head">
+        {settled && (
+          <p className="ev-reg-seal">
+            <span className="ev-reg-seal-text">{event.isPaidEvent ? "Payment verified" : "Registration confirmed"}</span>
+          </p>
+        )}
         <p className="ev-reg-kicker">{kicker}</p>
         <h2 id="register-heading" className="ev-reg-title">
           {title}
@@ -275,6 +291,17 @@ function ReferralField({ code, onChange }: { code: string; onChange: (code: stri
 
 function Status({ children }: { children: ReactNode }) {
   return <p className="text-center text-[14.5px] leading-relaxed text-parchment/65">{children}</p>;
+}
+
+/** Opens Heritage's payment page in a new tab (only for whoever pays: solo registrants and team leaders). */
+function PayButton() {
+  return (
+    <div className="mt-6 flex justify-center">
+      <GoldButton href={PAYMENT_URL} target="_blank" rel="noopener noreferrer">
+        Pay now
+      </GoldButton>
+    </div>
+  );
 }
 
 /** A status worth acting on (payment, missing members): its name in coloured caps over one plain line. */
@@ -380,16 +407,19 @@ function SoloRegistered({
   const canWithdraw = !(event.isPaidEvent && verified);
   return (
     <div className="text-center">
-      {pending ? (
-        <Note label="Payment pending">Pay the ₹{event.fees} fee with your registration ID below. Your seat is confirmed once it&apos;s verified.</Note>
-      ) : (
-        <p className="text-[14.5px] leading-relaxed text-parchment/70">See you at the event. Updates will appear in the notices on this page.</p>
-      )}
       {registrationCode && (
         <div className="ev-codes" data-single="">
           <SkyCode label={pending ? "Pay with this registration ID" : "Registration ID"} code={registrationCode} />
         </div>
       )}
+      {pending ? (
+        <Note label="Payment yet to be verified">
+          Pay the ₹{event.fees} fee on the payment page with your registration ID above. {PAYMENT_CHECK_NOTE}
+        </Note>
+      ) : (
+        <p className="mt-5 text-[14.5px] leading-relaxed text-parchment/70">See you at the event. Updates will appear in the notices on this page.</p>
+      )}
+      {pending && <PayButton />}
       {canWithdraw && (
         <div className="mt-6 flex items-center justify-center gap-5 text-[13px]">
           {confirming ? (
@@ -437,7 +467,7 @@ function TeamForms({
   return (
     <div>
       <p className="mb-6 text-center text-[14.5px] leading-relaxed text-parchment/70">
-        Teams of {event.minMembers === event.maxMembers ? event.maxMembers : `${event.minMembers}–${event.maxMembers}`}. One
+        Teams of {event.minMembers === event.maxMembers ? event.maxMembers : `${event.minMembers}–${event.maxMembers}`} members. One
         person creates the team and shares its code; everyone else joins with it.
       </p>
       <div role="tablist" className="ev-switch">
@@ -518,13 +548,6 @@ function TeamPanel({
       {short > 0 && (
         <Note label={short === 1 ? "1 more member needed" : `${short} more members needed`}>Share the team code so they can join.</Note>
       )}
-      {pending && (
-        <Note label="Payment pending">
-          {team.isLeader
-            ? `Pay the team's ₹${event.fees} fee with your registration ID. Everyone's seat is confirmed once it's verified.`
-            : `Your team leader pays the team's ₹${event.fees} fee with their registration ID.`}
-        </Note>
-      )}
 
       <p className="ev-crew-title">Members</p>
       <ol className="ev-roster">
@@ -547,6 +570,20 @@ function TeamPanel({
           </li>
         ))}
       </ol>
+
+      {pending && short > 0 && (
+        <Note label="Payment opens once your team is complete">
+          {`This event needs at least ${event.minMembers} members per team and yours has ${size}. Add ${short === 1 ? "1 more member" : `${short} more members`} with the team code; ${team.isLeader ? "then you can pay the team's" : "then your leader pays the team's"} ₹${event.fees} fee.`}
+        </Note>
+      )}
+      {pending && short <= 0 && (
+        <Note label={team.paymentStatus === "failed" ? "Payment failed" : "Payment yet to be verified"}>
+          {team.isLeader
+            ? `Pay the team's ₹${event.fees} fee on the payment page with your registration ID above. ${PAYMENT_CHECK_NOTE}`
+            : `Your team leader pays the team's ₹${event.fees} fee with their registration ID, so you don't need to pay. ${PAYMENT_CHECK_NOTE}`}
+        </Note>
+      )}
+      {pending && team.isLeader && short <= 0 && <PayButton />}
 
       {!locked && (team.isLeader ? soloLeader : true) && (
         <div className="mt-7 flex items-center justify-center gap-5 text-[13px]">

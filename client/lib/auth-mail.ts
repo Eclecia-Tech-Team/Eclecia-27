@@ -70,6 +70,8 @@ export async function sendEventRegistrationEmail(
     eventName: string;
     category: string;
     registrationCode: string;
+    eventSlug: string;
+    minMembers?: number;
     isPayer: boolean;
     isPaidEvent: boolean;
     teamName?: string;
@@ -82,7 +84,9 @@ export async function sendEventRegistrationEmail(
   const html = getEventRegistrationEmailHtml(params);
   return send(
     to,
-    `Registration Confirmed: ${params.eventName} — Eclecia'27`,
+    params.isPaidEvent
+      ? `Registration confirmed, payment yet to be verified: ${params.eventName} — Eclecia'27`
+      : `Registration confirmed: ${params.eventName} — Eclecia'27`,
     html,
     `event_reg=${params.eventName}`,
   );

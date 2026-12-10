@@ -149,6 +149,10 @@ export interface Registration {
   registrationCode?: string;
   /** False for team members: their leader pays. */
   isPayer?: boolean;
+  /** Payment state: the team's for a team event, the entry's own otherwise (my-events). */
+  payment?: "pending" | "verified" | "failed";
+  /** Members a team still needs before it can pay (my-events); 0 when it can. */
+  membersShort?: number;
   eventId: RegiEventProps;
   isInTeam: boolean;
   participant: string;

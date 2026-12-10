@@ -251,7 +251,7 @@ export function getEmailLayout({
 
                     <div style="margin: 14px 0 0; padding-top: 14px; border-top: 1px solid rgba(217,164,65,0.12);">
                       <p style="margin: 0; font-family: 'Courier New', Courier, monospace; font-size: 10px; color: rgba(217,164,65,0.5); letter-spacing: 0.18em; text-transform: uppercase;">
-                        This is an automated festival dispatch. Please do not reply directly to this transmission.
+                        This is an automated email. Please don't reply to it.
                       </p>
                     </div>
 
