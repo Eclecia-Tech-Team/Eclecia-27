@@ -15,6 +15,7 @@ export interface TeamRow {
   code: string;
   eventId: string;
   eventName: string;
+  eventKind: string;
   paid: boolean;
   fee: number;
   payment: "pending" | "completed" | "failed" | null;
@@ -36,7 +37,7 @@ type TeamDoc = {
   paymentStatus?: TeamRow["payment"];
   teamLeader: { _id: Id; fullName?: string; username: string; email: string } | null;
   team: Id[];
-  eventId: { _id: Id; eventName: string; isPaidEvent: boolean; fees?: number; minMembersPerTeam?: number; maxMembersPerTeam?: number } | null;
+  eventId: { _id: Id; eventName: string; kind?: string; isPaidEvent: boolean; fees?: number; minMembersPerTeam?: number; maxMembersPerTeam?: number } | null;
   createdAt: Date;
 };
 
@@ -55,7 +56,7 @@ export async function listTeams(f: { eventId?: string; state?: string; q?: strin
   }
   const teams = await Team.find(query)
     .populate("teamLeader", "fullName username email")
-    .populate("eventId", "eventName isPaidEvent fees minMembersPerTeam maxMembersPerTeam")
+    .populate("eventId", "eventName kind isPaidEvent fees minMembersPerTeam maxMembersPerTeam")
     .sort({ createdAt: -1 })
     .limit(1000)
     .lean<TeamDoc[]>();
@@ -79,6 +80,7 @@ export async function listTeams(f: { eventId?: string; state?: string; q?: strin
       code: t.teamCode,
       eventId: t.eventId ? String(t.eventId._id) : "",
       eventName: t.eventId?.eventName ?? "(deleted event)",
+      eventKind: t.eventId?.kind ?? "",
       paid: Boolean(t.eventId?.isPaidEvent),
       fee: t.eventId?.fees ?? 0,
       payment: t.paymentStatus ?? null,
@@ -182,13 +184,13 @@ export async function getPersonDetail(id: string) {
   if (!user) return null;
   const [regs, ambassador] = await Promise.all([
     Registration.find({ participant: id })
-      .populate("eventId", "eventName isPaidEvent fees")
+      .populate("eventId", "eventName kind isPaidEvent fees")
       .populate("teamId", "teamName teamCode teamLeader paymentStatus")
       .sort({ createdAt: -1 })
       .lean<
         {
           _id: Id;
-          eventId: { _id: Id; eventName: string; isPaidEvent: boolean; fees?: number } | null;
+          eventId: { _id: Id; eventName: string; kind?: string; isPaidEvent: boolean; fees?: number } | null;
           teamId: { _id: Id; teamName?: string; teamCode: string; teamLeader: Id; paymentStatus?: string } | null;
           verified: boolean;
           checkedIn: boolean;
@@ -219,6 +221,7 @@ export async function getPersonDetail(id: string) {
       id: String(r._id),
       eventId: r.eventId ? String(r.eventId._id) : "",
       event: r.eventId?.eventName ?? "(deleted event)",
+      eventKind: r.eventId?.kind ?? "",
       paid: Boolean(r.eventId?.isPaidEvent),
       fee: r.eventId?.fees ?? 0,
       team: r.teamId ? { id: String(r.teamId._id), name: r.teamId.teamName || r.teamId.teamCode, code: r.teamId.teamCode, isLeader: String(r.teamId.teamLeader) === String(user._id), payment: r.teamId.paymentStatus ?? null } : null,

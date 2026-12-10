@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { AdminRow } from "@/lib/admin/queries";
 import { ADMIN_AREAS, ADMIN_ROLES, AREA_INFO, ROLE_INFO, type AdminArea, type AdminRole } from "@/lib/admin/access";
 import { inviteAdmin, removeAdmin, resetAdminPassword, updateAdmin } from "@/lib/admin/actions/admins";
-import { Badge, Button, ConfirmButton, Field, fmtDate, useAction } from "./ui";
+import { FilterBar } from "./FilterBar";
+import { Badge, Button, ConfirmButton, Field, fmtDate, useAction, useQueryState } from "./ui";
 
 function RolePicker({ role, areas, onChange }: { role: AdminRole; areas: AdminArea[]; onChange: (role: AdminRole, areas: AdminArea[]) => void }) {
   return (
@@ -52,6 +53,14 @@ export function AdminsManager({ admins, meId }: { admins: AdminRow[]; meId: stri
   const { run, pending } = useAction();
   const [invite, setInvite] = useState<{ email: string; role: AdminRole; areas: AdminArea[] } | null>(null);
   const [editing, setEditing] = useState<{ id: string; role: AdminRole; areas: AdminArea[] } | null>(null);
+  const { get } = useQueryState();
+  const needle = get("q").toLowerCase();
+  const shown = admins.filter(
+    (a) =>
+      (!needle || `${a.email} ${a.invitedBy}`.toLowerCase().includes(needle)) &&
+      (!get("role") || a.role === get("role")) &&
+      (get("joined") === "yes" ? a.joined : get("joined") === "no" ? !a.joined : true),
+  );
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -83,8 +92,17 @@ export function AdminsManager({ admins, meId }: { admins: AdminRow[]; meId: stri
         </Button>
       )}
 
+      <FilterBar
+        storageKey="team"
+        placeholder="Search the team by email…"
+        sections={[
+          { param: "role", title: "Role", options: (Object.keys(ROLE_INFO) as AdminRole[]).map((r) => ({ value: r, label: ROLE_INFO[r].label })) },
+          { param: "joined", title: "Invite", options: [{ value: "yes", label: "Joined" }, { value: "no", label: "Not joined yet" }] },
+        ]}
+      />
+
       <ul className="flex flex-col gap-3">
-        {admins.map((a) => (
+        {shown.map((a) => (
           <li key={a.id} className="adm-panel p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[15px]">{a.email}</span>

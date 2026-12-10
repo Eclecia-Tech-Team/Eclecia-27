@@ -19,7 +19,7 @@ export const eventInput = z
       .toLowerCase()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "URL name: lowercase letters, numbers and single hyphens")
       .max(60),
-    category: z.enum(EVENT_CATEGORIES, { message: "Pick a world" }),
+    category: z.enum(EVENT_CATEGORIES, { message: "Pick a category" }),
     kind: text(60),
     description: z.string().trim().min(1, "Write a description").max(2000),
     duration: text(60),

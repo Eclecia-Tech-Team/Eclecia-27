@@ -43,7 +43,7 @@ export function TeamDrawer({ id, onClose, perms, onOpenPerson }: { id: string | 
         setName(null);
         onClose();
       }}
-      eyebrow={t ? `Team · ${t.eventName}` : "Team"}
+      eyebrow={t ? `Team · ${t.eventName}${t.eventKind ? ` (${t.eventKind})` : ""}` : "Team"}
       title={t ? t.name || t.code : id && state?.for === id && state.error ? "Not found" : "Loading…"}
       footer={
         t && (

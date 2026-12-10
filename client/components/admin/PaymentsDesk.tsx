@@ -3,22 +3,23 @@
 import { useState } from "react";
 import type { PaymentRow } from "@/lib/admin/payments";
 import { confirmPaidCodes, markPayments, type CodeOutcome } from "@/lib/admin/actions/payments";
+import { Board, Cell, RankList, Reading, Readings, Split } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { TeamDrawer } from "./TeamDrawer";
-import { Badge, Button, CheckAll, Copy, Empty, Modal, Segmented, Stat, fmtDate, num, rupees, useAction, useQueryState, useSelection } from "./ui";
+import { Badge, Button, CheckAll, Copy, Empty, Modal, fmtDate, num, pct, rupees, useAction, useQueryState, useSelection } from "./ui";
 
-type Data = { rows: PaymentRow[]; totals: { collected: number; outstanding: number; paid: number; pending: number; failed: number }; events: { id: string; name: string }[] };
+type Data = { rows: PaymentRow[]; totals: { collected: number; outstanding: number; paid: number; pending: number; failed: number }; events: { id: string; name: string; kind: string }[] };
 const TONE = { paid: "ok", pending: "warn", failed: "bad" } as const;
 const LABEL = { paid: "Paid", pending: "Pending", failed: "Failed" } as const;
 
 export function PaymentsDesk({ data, writable }: { data: Data; writable: boolean }) {
-  const { get, set, pending: filtering } = useQueryState();
+  const { get, pending: filtering } = useQueryState();
   const { run, pending } = useAction();
   const [team, setTeam] = useState<string | null>(null);
   const [paste, setPaste] = useState<{ text: string; outcomes: CodeOutcome[] | null } | null>(null);
   const byKey = new Map(data.rows.map((r) => [r.key, r]));
   const sel = useSelection(data.rows.map((r) => r.key));
-  const GROUPS: Record<string, (r: PaymentRow) => string> = { event: (r) => r.eventName, status: (r) => LABEL[r.status], kind: (r) => (r.kind === "team" ? "Teams" : "Solo entries") };
+  const GROUPS: Record<string, (r: PaymentRow) => string> = { event: (r) => (r.eventKind ? `${r.eventName} (${r.eventKind})` : r.eventName), status: (r) => LABEL[r.status], kind: (r) => (r.kind === "team" ? "Teams" : "Solo entries") };
   const grouped = useGrouped<PaymentRow>(GROUPS[get("group")], writable ? 8 : 6);
   const picked = sel.selected.map((k) => byKey.get(k)!).filter(Boolean);
   const items = (rows: PaymentRow[]) => rows.map((r) => ({ kind: r.kind, id: r.id }));
@@ -31,39 +32,40 @@ export function PaymentsDesk({ data, writable }: { data: Data; writable: boolean
 
   return (
     <>
-      <section className="adm-panel-foil mb-6 grid grid-cols-2 gap-x-8 gap-y-7 px-6 py-6 md:grid-cols-4">
-        <Stat label="Collected" value={rupees(data.totals.collected)} sub={`${num(data.totals.paid)} paid`} tone="gold" />
-        <Stat label="Outstanding" value={rupees(data.totals.outstanding)} sub={`${num(data.totals.pending)} pending`} />
-        <Stat label="Failed" value={num(data.totals.failed)} sub="Marked failed by staff" />
-        <div className="flex flex-col justify-between gap-3">
-          <div>
-            <div className="adm-label">From the payment provider</div>
-            <p className="mt-2 text-[12.5px] leading-snug text-parchment/55">Paste the registration IDs they report as paid and confirm them in one go.</p>
+      <Board>
+        <Readings>
+          <Reading label="Collected" value={rupees(data.totals.collected)} note={`${num(data.totals.paid)} paid`} tone="gold" />
+          <Reading label="Still due" value={rupees(data.totals.outstanding)} note={`${num(data.totals.pending)} pending`} />
+          <Reading label="Collection rate" value={pct(data.totals.collected, data.totals.collected + data.totals.outstanding)} note="of money expected" />
+          <Reading label="Marked failed" value={num(data.totals.failed)} note="by staff" />
+          <Reading label="Solo entries" value={num(data.rows.filter((r) => r.kind === "solo").length)} note="in this list" />
+          <Reading label="Teams" value={num(data.rows.filter((r) => r.kind === "team").length)} note="pay once per team" />
+          <Reading label="Teams too small" value={num(data.rows.filter((r) => r.kind === "team" && r.members < r.min).length)} note="cannot be marked paid" />
+          <div className="flex flex-col justify-between gap-2">
+            <p className="text-[11.5px] leading-snug text-parchment/58">Paste the registration IDs the payment provider reports as paid.</p>
+            {writable && (
+              <Button size="sm" variant="primary" className="self-start" onClick={() => setPaste({ text: "", outcomes: null })}>
+                Paste paid IDs
+              </Button>
+            )}
           </div>
-          {writable && (
-            <Button variant="primary" className="self-start" onClick={() => setPaste({ text: "", outcomes: null })}>
-              Paste paid IDs
-            </Button>
-          )}
-        </div>
-      </section>
+        </Readings>
+        <Cell span={4} title="Status" meta={`${num(data.rows.length)} in this list`}>
+          <Split parts={(["paid", "pending", "failed"] as const).map((k) => ({ name: LABEL[k], n: data.rows.filter((r) => r.status === k).length }))} />
+        </Cell>
+        <Cell span={4} title="Still due, by event" meta="rupees">
+          <RankList rows={data.rows.filter((r) => r.status !== "paid")} by={(r) => (r.eventKind ? `${r.eventName} (${r.eventKind})` : r.eventName)} weight={(r) => r.amount} limit={5} format={rupees} empty="Nothing is due in this list." />
+        </Cell>
+        <Cell span={4} title="Collected, by event" meta="rupees">
+          <RankList rows={data.rows.filter((r) => r.status === "paid")} by={(r) => (r.eventKind ? `${r.eventName} (${r.eventKind})` : r.eventName)} weight={(r) => r.amount} limit={5} format={rupees} empty="Nothing collected in this list yet." />
+        </Cell>
+      </Board>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Segmented
-          label="Status"
-          value={(get("status") || "all") as "all" | "pending" | "paid" | "failed"}
-          onChange={(v) => set({ status: v === "all" ? null : v })}
-          options={[
-            { value: "all", label: "All" },
-            { value: "pending", label: "Pending" },
-            { value: "paid", label: "Paid" },
-            { value: "failed", label: "Failed" },
-          ]}
-        />
         <FilterBar
           storageKey="payments"
           placeholder="Search by registration ID, name, email or team…"
-          sections={[{ param: "event", title: "Paid event", typeahead: true, options: data.events.map((e) => ({ value: e.id, label: e.name })) }]}
+          sections={[{ param: "status", title: "Status", options: [{ value: "pending", label: "Pending" }, { value: "paid", label: "Paid" }, { value: "failed", label: "Failed" }] }, { param: "event", title: "Paid event", typeahead: true, options: data.events.map((e) => ({ value: e.id, label: e.kind ? `${e.name} (${e.kind})` : e.name })) }]}
           groups={[
             { value: "event", label: "Event" },
             { value: "status", label: "Status" },
@@ -110,6 +112,7 @@ export function PaymentsDesk({ data, writable }: { data: Data; writable: boolean
                   </td>
                   <td>
                     <div className="text-parchment/80">{r.eventName}</div>
+                    {r.eventKind && <div className="text-[12px] text-parchment/45">{r.eventKind}</div>}
                     {r.kind === "team" ? (
                       <button type="button" className="text-[12px] text-parchment/50 hover:text-[#ffd875]" onClick={() => setTeam(r.id)}>
                         Team {r.team} · <span className="adm-num">{r.members}</span> member{r.members === 1 ? "" : "s"}

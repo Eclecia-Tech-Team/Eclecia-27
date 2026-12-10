@@ -5,7 +5,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { can, canManageAdmins, canSeeOverview, ROLE_INFO, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
 import { adminLogout } from "@/lib/admin/actions/auth";
+import type { Pulse } from "@/lib/admin/pulse";
 import { CommandPalette } from "./CommandPalette";
+import { StatusBar } from "./StatusBar";
 import { Toaster } from "./ui";
 
 type Gate = AdminArea | "admins" | "overview";
@@ -51,7 +53,7 @@ export const allowed = (admin: AdminIdentity, gate: Gate) => (gate === "overview
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
-export function AdminShell({ admin, counts, children }: { admin: AdminIdentity; counts: { payments: number; ambassadors: number }; children: ReactNode }) {
+export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIdentity; counts: { payments: number; ambassadors: number }; pulse: Pulse | null; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -187,9 +189,12 @@ export function AdminShell({ admin, counts, children }: { admin: AdminIdentity; 
         </div>
       )}
 
-      <main className="min-w-0 px-4 pb-16 pt-7 sm:px-7 lg:px-12 lg:pt-11">
-        <div className="mx-auto max-w-[1320px]">{children}</div>
-      </main>
+      <div className="min-w-0">
+        <StatusBar initial={pulse} />
+        <main className="min-w-0 px-4 pb-16 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+          <div className="mx-auto max-w-[1640px]">{children}</div>
+        </main>
+      </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} admin={admin} />
       <Toaster />

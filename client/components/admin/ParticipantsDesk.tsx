@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ParticipantRow } from "@/lib/admin/queries";
+import { Board, Cell, RankList, Reading, Readings, Split } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { PersonDrawer, type PersonPerms } from "./PersonDrawer";
 import { TeamDrawer } from "./TeamDrawer";
-import { Badge, Button, CheckAll, Empty, Initial, Pager, SortTh, Stat, StatStrip, fmtDay, num, pct, useQueryState, useSelection, useSort } from "./ui";
+import { Badge, Button, CheckAll, Empty, Initial, Pager, SortTh, fmtDay, num, pct, useQueryState, useSelection, useSort } from "./ui";
 
 type Data = { total: number; page: number; pages: number; rows: ParticipantRow[] };
-type Totals = { total: number; complete: number; unverified: number; google: number; thisWeek: number; registered: number };
+type Totals = { total: number; complete: number; unverified: number; google: number; thisWeek: number; registered: number; days: number[]; collegeCount: number; colleges: { name: string; n: number }[]; streams: { name: string; n: number }[] };
 
 export function ParticipantsDesk({ data, totals, perms, initialPerson }: { data: Data; totals: Totals; perms: PersonPerms; initialPerson: string }) {
   const router = useRouter();
@@ -28,13 +29,33 @@ export function ParticipantsDesk({ data, totals, perms, initialPerson }: { data:
 
   return (
     <>
-      <StatStrip className="mb-6">
-        <Stat label="Accounts" value={num(totals.total)} sub={`${num(totals.thisWeek)} new this week`} />
-        <Stat label="Registered for something" value={num(totals.registered)} sub={pct(totals.registered, totals.total)} />
-        <Stat label="Profile complete" value={num(totals.complete)} sub={pct(totals.complete, totals.total)} />
-        <Stat label="Email not verified" value={num(totals.unverified)} />
-        <Stat label="Google sign-in" value={num(totals.google)} />
-      </StatStrip>
+      <Board>
+        <Readings>
+          <Reading label="Accounts" value={num(totals.total)} note={`+${num(totals.thisWeek)} this week`} tone="gold" spark={totals.days} />
+          <Reading label="Registered for an event" value={num(totals.registered)} note={pct(totals.registered, totals.total)} />
+          <Reading label="Not registered" value={num(totals.total - totals.registered)} note="worth a reminder mail" />
+          <Reading label="Profile complete" value={num(totals.complete)} note={pct(totals.complete, totals.total)} />
+          <Reading label="Profile incomplete" value={num(totals.total - totals.complete)} note="cannot register yet" />
+          <Reading label="Email not verified" value={num(totals.unverified)} note={pct(totals.unverified, totals.total)} />
+          <Reading label="Google sign-in" value={num(totals.google)} note={pct(totals.google, totals.total)} />
+          <Reading label="Colleges" value={num(totals.collegeCount)} note="as typed by people" />
+        </Readings>
+        <Cell span={4} title="Sign-up to registration" meta={`${num(totals.total)} accounts`}>
+          <Split
+            parts={[
+              { name: "Registered for an event", n: totals.registered },
+              { name: "Profile done, not registered", n: Math.max(0, totals.complete - totals.registered) },
+              { name: "Profile incomplete", n: totals.total - totals.complete },
+            ]}
+          />
+        </Cell>
+        <Cell span={4} title="Colleges" meta="by accounts">
+          <RankList rows={totals.colleges} by={(c) => c.name} weight={(c) => c.n} limit={5} empty="No colleges on file yet." />
+        </Cell>
+        <Cell span={4} title="Course or stream" meta="by accounts">
+          <RankList rows={totals.streams} by={(c) => c.name} weight={(c) => c.n} limit={5} empty="Nobody has filled this in yet." />
+        </Cell>
+      </Board>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterBar

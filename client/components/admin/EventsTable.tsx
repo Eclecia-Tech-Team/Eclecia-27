@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { categoryLabel } from "@/constants/event-categories";
 import type { EventRow } from "@/lib/admin/queries";
 import { bulkSetOpen, duplicateEvent, setEventOpen } from "@/lib/admin/actions/events";
-import { Badge, Button, CheckAll, Meter, SortTh, Stat, StatStrip, Switch, num, rupees, useAction, useSelection, useSort } from "./ui";
+import { Board, Cell, Fact, Facts, RankList, Reading, Readings, Split, tally } from "./board";
+import { FilterBar, useGrouped } from "./FilterBar";
+import { Badge, Button, CheckAll, Meter, SortTh, Switch, num, rupees, useAction, useQueryState, useSelection, useSort } from "./ui";
 
 export function EventsTable({ events, writable }: { events: EventRow[]; writable: boolean }) {
   const router = useRouter();
   const { run, pending } = useAction();
-  const [q, setQ] = useState("");
-  const [world, setWorld] = useState("");
-  const [state, setState] = useState("");
+  const { get } = useQueryState();
+  const q = get("q");
+  const world = get("world");
+  const state = get("show");
   const worlds = useMemo(() => Array.from(new Set(events.map((e) => e.category))).sort(), [events]);
 
   const filtered = useMemo(
@@ -27,34 +31,76 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
   );
   const { sorted, sort, toggle } = useSort<EventRow>(filtered, { key: "name" });
   const sel = useSelection(sorted.map((e) => e.id));
+  const GROUPS: Record<string, (e: EventRow) => string> = {
+    world: (e) => categoryLabel(e.category),
+    kind: (e) => e.kind || "No type set",
+    open: (e) => (e.isActive ? "Open for registration" : "Closed"),
+    entry: (e) => (e.isTeamEvent ? "Team events" : "Solo events"),
+    paid: (e) => (e.isPaidEvent ? "Paid" : "Free"),
+    venue: (e) => e.venue || "No venue yet",
+  };
+  const regs = events.reduce((n, e) => n + e.registrations, 0);
+  const grouped = useGrouped<EventRow>(GROUPS[get("group")], writable ? 9 : 7);
 
   return (
     <>
-      <StatStrip className="mb-6">
-        <Stat label="Events" value={num(events.length)} sub={`${events.filter((e) => e.isActive).length} open`} />
-        <Stat label="Registrations" value={num(events.reduce((n, e) => n + e.registrations, 0))} />
-        <Stat label="Team events" value={num(events.filter((e) => e.isTeamEvent).length)} sub={`${num(events.reduce((n, e) => n + e.teams, 0))} teams`} />
-        <Stat label="Paid" value={num(events.filter((e) => e.isPaidEvent).length)} />
-        <Stat label="Unscheduled" value={num(events.filter((e) => !e.when).length)} sub={`${events.filter((e) => e.rules === 0).length} without rules`} />
-      </StatStrip>
+      <Board>
+        <Readings>
+          <Reading label="Events" value={num(events.length)} note={`${num(events.filter((e) => e.isActive).length)} open`} tone="gold" />
+          <Reading label="Entries" value={num(regs)} note={`${num(events.reduce((n, e) => n + e.verified, 0))} confirmed`} />
+          <Reading label="Checked in" value={num(events.reduce((n, e) => n + e.checkedIn, 0))} note="across all events" />
+          <Reading label="Team events" value={num(events.filter((e) => e.isTeamEvent).length)} note={`${num(events.reduce((n, e) => n + e.teams, 0))} teams`} />
+          <Reading label="Paid events" value={num(events.filter((e) => e.isPaidEvent).length)} note={`${num(events.filter((e) => e.isPaidEvent && !e.fees).length)} with no fee set`} />
+          <Reading label="No entries yet" value={num(events.filter((e) => !e.registrations).length)} note="events nobody picked" />
+          <Reading label="Not scheduled" value={num(events.filter((e) => !e.when).length)} note="no day or time" />
+          <Reading label="No rules yet" value={num(events.filter((e) => e.rules === 0).length)} note="rules list empty" />
+        </Readings>
+        <Cell span={4} title="Entries by category" meta={`${num(regs)} entries`}>
+          <Split parts={tally(events, (e) => categoryLabel(e.category), (e) => e.registrations)} />
+        </Cell>
+        <Cell span={4} title="Busiest events" meta="by entries">
+          <RankList rows={events} by={(e) => (e.kind ? `${e.name} (${e.kind})` : e.name)} weight={(e) => e.registrations} limit={5} empty="No entries yet." />
+        </Cell>
+        <Cell span={4} title="Still to set up" meta="before the fest">
+          <Facts>
+            <Fact k="No day or time" v={num(events.filter((e) => !e.when).length)} />
+            <Fact k="No venue" v={num(events.filter((e) => !e.venue).length)} />
+            <Fact k="No rules" v={num(events.filter((e) => e.rules === 0).length)} />
+            <Fact k="Paid, fee missing" v={num(events.filter((e) => e.isPaidEvent && !e.fees).length)} />
+            <Fact k="No type of event" v={num(events.filter((e) => !e.kind).length)} />
+            <Fact k="Closed for registration" v={num(events.filter((e) => !e.isActive).length)} />
+          </Facts>
+        </Cell>
+      </Board>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <input type="search" className="adm-input sm:max-w-xs" placeholder="Search events" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="adm-input sm:max-w-[11rem]" value={world} onChange={(e) => setWorld(e.target.value)} aria-label="World">
-          <option value="">All worlds</option>
-          {worlds.map((w) => (
-            <option key={w}>{w}</option>
-          ))}
-        </select>
-        <select className="adm-input sm:max-w-[12rem]" value={state} onChange={(e) => setState(e.target.value)} aria-label="Show">
-          <option value="">Everything</option>
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="paid">Paid</option>
-          <option value="team">Team events</option>
-          <option value="unscheduled">Not scheduled</option>
-          <option value="norules">No rules yet</option>
-        </select>
+        <FilterBar
+          storageKey="events"
+          placeholder="Search events by name, kind or venue…"
+          sections={[
+            {
+              param: "show",
+              title: "Show",
+              options: [
+                { value: "open", label: "Open" },
+                { value: "closed", label: "Closed" },
+                { value: "paid", label: "Paid" },
+                { value: "team", label: "Team events" },
+                { value: "unscheduled", label: "Not scheduled" },
+                { value: "norules", label: "No rules yet" },
+              ],
+            },
+            { param: "world", title: "Category", typeahead: true, options: worlds.map((w) => ({ value: w, label: categoryLabel(w) })) },
+          ]}
+          groups={[
+            { value: "world", label: "Category" },
+            { value: "kind", label: "Type of event" },
+            { value: "open", label: "Open or closed" },
+            { value: "entry", label: "Solo or team" },
+            { value: "paid", label: "Paid or free" },
+            { value: "venue", label: "Venue" },
+          ]}
+        />
         <span className="adm-num ml-auto text-[13px] text-parchment/45">
           {sorted.length} of {events.length}
         </span>
@@ -70,7 +116,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                 </th>
               )}
               <SortTh<EventRow> k="name" sort={sort} toggle={toggle}>Event</SortTh>
-              <SortTh<EventRow> k="category" sort={sort} toggle={toggle}>World</SortTh>
+              <SortTh<EventRow> k="category" sort={sort} toggle={toggle}>Category</SortTh>
               <SortTh<EventRow> k="when" sort={sort} toggle={toggle}>When</SortTh>
               <SortTh<EventRow> k="fees" sort={sort} toggle={toggle} className="r">Entry</SortTh>
               <SortTh<EventRow> k="registrations" sort={sort} toggle={toggle} className="w-[190px]">Registered</SortTh>
@@ -80,7 +126,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
             </tr>
           </thead>
           <tbody>
-            {sorted.map((e) => (
+            {grouped(sorted, (e) => (
               <tr key={e.id} data-selected={sel.has(e.id)}>
                 {writable && (
                   <td>
@@ -95,7 +141,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                     {e.kind || `/${e.slug}`} · {e.isTeamEvent ? "Team" : "Solo"}
                   </div>
                 </td>
-                <td className="text-parchment/70">{e.category}</td>
+                <td className="text-parchment/70">{categoryLabel(e.category)}</td>
                 <td>
                   {e.whenLabel ? (
                     <>

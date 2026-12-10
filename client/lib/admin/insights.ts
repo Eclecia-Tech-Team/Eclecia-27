@@ -20,7 +20,7 @@ export async function getDashboard() {
 
   const [
     users, complete, emailVerified, regs, verified, checkedIn, teams, ambassadors, activeAmbassadors, referred,
-    events, perEvent, paidTeams, signups, regDays, providers, recentRegs, activity,
+    events, perEvent, paidTeams, signups, regDays, providers, recentRegs, activity, heatRows, collegeRows, refRows, registrants,
   ] = await Promise.all([
     User.countDocuments(),
     User.countDocuments({ isProfileComplete: true }),
@@ -33,8 +33,8 @@ export async function getDashboard() {
     CampusAmbassador.countDocuments({ status: "active" }),
     Registration.countDocuments({ referredByCode: { $exists: true, $nin: [null, ""] } }),
     Event.find()
-      .select("eventName category isActive isTeamEvent isPaidEvent fees isFoodProvided teamLimit")
-      .lean<{ _id: Id; eventName: string; category: string; isActive: boolean; isTeamEvent: boolean; isPaidEvent: boolean; fees?: number; isFoodProvided?: boolean; teamLimit?: number }[]>(),
+      .select("eventName kind category isActive isTeamEvent isPaidEvent fees isFoodProvided teamLimit")
+      .lean<{ _id: Id; eventName: string; kind?: string; category: string; isActive: boolean; isTeamEvent: boolean; isPaidEvent: boolean; fees?: number; isFoodProvided?: boolean; teamLimit?: number }[]>(),
     Registration.aggregate<{ _id: Id; total: number; verified: number; checkedIn: number; solo: number; soloVerified: number }>([
       {
         $group: {
@@ -53,12 +53,34 @@ export async function getDashboard() {
     User.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$provider", n: { $sum: 1 } } }]),
     Registration.find()
       .sort({ createdAt: -1 })
-      .limit(8)
-      .populate("participant", "fullName username")
-      .populate("eventId", "eventName")
-      .lean<{ _id: Id; participant: { fullName?: string; username: string } | null; eventId: { eventName: string } | null; verified: boolean; createdAt: Date }[]>(),
-    AdminAction.find().sort({ createdAt: -1 }).limit(8).lean<{ _id: Id; by: string; action: string; target: string; createdAt: Date }[]>(),
+      .limit(14)
+      .populate("participant", "fullName username college")
+      .populate("eventId", "eventName kind")
+      .lean<{ _id: Id; participant: { fullName?: string; username: string; college?: string } | null; eventId: { eventName: string; kind?: string } | null; verified: boolean; registrationCode?: string; createdAt: Date }[]>(),
+    AdminAction.find().sort({ createdAt: -1 }).limit(14).lean<{ _id: Id; by: string; action: string; target: string; createdAt: Date }[]>(),
+    // When people register: weekday (1 = Monday) by hour, India time.
+    Registration.aggregate<{ _id: { d: number; h: number }; n: number }>([
+      { $group: { _id: { d: { $isoDayOfWeek: { date: "$createdAt", timezone: "Asia/Kolkata" } }, h: { $hour: { date: "$createdAt", timezone: "Asia/Kolkata" } } }, n: { $sum: 1 } } },
+    ]),
+    Registration.aggregate<{ _id: string | null; n: number; people: number }>([
+      { $lookup: { from: User.collection.name, localField: "participant", foreignField: "_id", as: "u" } },
+      { $unwind: "$u" },
+      { $group: { _id: "$u.college", n: { $sum: 1 }, people: { $addToSet: "$participant" } } },
+      { $project: { n: 1, people: { $size: "$people" } } },
+      { $sort: { n: -1 } },
+      { $limit: 40 },
+    ]),
+    Registration.aggregate<{ _id: string; n: number }>([
+      { $match: { referredByCode: { $exists: true, $nin: [null, ""] } } },
+      { $group: { _id: "$referredByCode", n: { $sum: 1 } } },
+      { $sort: { n: -1 } },
+      { $limit: 6 },
+    ]),
+    Registration.distinct("participant"),
   ]);
+  const refNames = refRows.length
+    ? await CampusAmbassador.find({ ambassadorCode: { $in: refRows.map((r) => r._id) } }).select("name college ambassadorCode").lean<{ name: string; college: string; ambassadorCode: string }[]>()
+    : [];
 
   const stat = new Map(perEvent.map((r) => [String(r._id), r]));
   const teamStat = new Map<string, { total: number; paid: number; pending: number }>();
@@ -85,9 +107,11 @@ export async function getDashboard() {
     if (e.isPaidEvent) awaiting += dueUnits;
     collected += paidUnits * fee;
     pending += dueUnits * fee;
+    const teamsN = t?.total ?? 0;
     return {
       id: String(e._id),
       name: e.eventName,
+      kind: e.kind ?? "",
       world: e.category,
       isActive: e.isActive,
       isTeamEvent: e.isTeamEvent,
@@ -96,6 +120,11 @@ export async function getDashboard() {
       verified: s?.verified ?? 0,
       checkedIn: s?.checkedIn ?? 0,
       entries: e.isTeamEvent ? (t?.total ?? 0) : (s?.solo ?? 0),
+      isPaidEvent: e.isPaidEvent,
+      teams: teamsN,
+      collected: paidUnits * fee,
+      due: dueUnits * fee,
+      dueUnits: e.isPaidEvent ? dueUnits : 0,
       cap: e.teamLimit ?? null,
     };
   });
@@ -116,7 +145,27 @@ export async function getDashboard() {
     worlds.set(e.world, w);
   }
 
+  // 7 rows (Mon..Sun) of 24 hours.
+  const heat = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const r of heatRows) if (r._id.d >= 1 && r._id.d <= 7 && r._id.h >= 0 && r._id.h < 24) heat[r._id.d - 1][r._id.h] = r.n;
+  // Colleges are typed by hand, so fold case and spacing before counting.
+  const colleges = new Map<string, { name: string; n: number; people: number }>();
+  for (const c of collegeRows) {
+    const name = (c._id ?? "").trim().replace(/\s+/g, " ");
+    const key = name.toLowerCase() || "—";
+    const cur = colleges.get(key) ?? { name: name || "No college on file", n: 0, people: 0 };
+    cur.n += c.n;
+    cur.people += c.people;
+    colleges.set(key, cur);
+  }
+  const refByCode = new Map(refNames.map((a) => [a.ambassadorCode, a]));
+
   return {
+    registrants: registrants.length,
+    heat,
+    colleges: Array.from(colleges.values()).sort((a, b) => b.n - a.n).slice(0, 9),
+    collegeCount: colleges.size,
+    topRefs: refRows.map((r) => ({ code: r._id, n: r.n, name: refByCode.get(r._id)?.name ?? "Unknown code", college: refByCode.get(r._id)?.college ?? "" })),
     users,
     complete,
     emailVerified,
@@ -145,6 +194,9 @@ export async function getDashboard() {
       id: String(r._id),
       who: r.participant?.fullName || r.participant?.username || "(deleted user)",
       event: r.eventId?.eventName ?? "(deleted event)",
+      eventKind: r.eventId?.kind ?? "",
+      college: r.participant?.college ?? "",
+      code: r.registrationCode ?? "",
       verified: r.verified,
       at: r.createdAt.toISOString(),
     })),

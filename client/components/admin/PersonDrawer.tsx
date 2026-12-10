@@ -146,7 +146,10 @@ export function PersonDrawer({ id, onClose, perms, onOpenTeam }: { id: string | 
                   <li key={r.id} className="py-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <div className="text-[15px] font-medium text-parchment">{r.event}</div>
+                        <div className="text-[15px] font-medium text-parchment">
+                          {r.event}
+                          {r.eventKind && <span className="ml-2 text-[12.5px] font-normal text-parchment/50">{r.eventKind}</span>}
+                        </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-parchment/55">
                           {r.code && <Copy text={r.code} />}
                           {r.team ? (

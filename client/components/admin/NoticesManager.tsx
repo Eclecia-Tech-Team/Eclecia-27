@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { EventOption, NoticeRow } from "@/lib/admin/queries";
 import { deleteNotice, saveNotice, type NoticeInput } from "@/lib/admin/actions/notices";
+import { FilterBar } from "./FilterBar";
 import { Badge, Button, ConfirmButton, Empty, Field, SwitchRow, fmtDate, useAction, useQueryState } from "./ui";
 
 const TONES: { value: NoticeInput["tone"]; label: string; hint: string }[] = [
@@ -14,10 +15,19 @@ const TONES: { value: NoticeInput["tone"]; label: string; hint: string }[] = [
 const blank = (eventId: string | null): NoticeInput => ({ eventId, title: "", body: "", tone: "info", pinned: false, expiresOn: "" });
 
 export function NoticesManager({ notices, events, writable }: { notices: NoticeRow[]; events: EventOption[]; writable: boolean }) {
-  const { get, set } = useQueryState();
+  const { get } = useQueryState();
   const filter = get("event");
   const [editing, setEditing] = useState<{ id: string | null; data: NoticeInput } | null>(null);
   const { run, pending } = useAction();
+
+  const needle = get("q").toLowerCase();
+  const show = get("show");
+  const shown = notices.filter(
+    (n) =>
+      (!needle || `${n.title} ${n.body} ${n.eventName ?? ""}`.toLowerCase().includes(needle)) &&
+      (!get("tone") || n.tone === get("tone")) &&
+      (show === "pinned" ? n.pinned : show === "live" ? !n.expired : show === "expired" ? n.expired : true),
+  );
 
   const startNew = () => setEditing({ id: null, data: blank(filter && filter !== "all" ? filter : null) });
 
@@ -25,15 +35,15 @@ export function NoticesManager({ notices, events, writable }: { notices: NoticeR
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div>
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <select className="adm-input sm:max-w-xs" value={filter} onChange={(e) => set({ event: e.target.value || null })} aria-label="Filter by event">
-            <option value="">All notices</option>
-            <option value="all">Fest-wide only</option>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
+          <FilterBar
+            storageKey="notices"
+            placeholder="Search notices…"
+            sections={[
+              { param: "tone", title: "Type of notice", options: TONES.map((t) => ({ value: t.value, label: t.label })) },
+              { param: "show", title: "Show", options: [{ value: "pinned", label: "Pinned" }, { value: "live", label: "Live" }, { value: "expired", label: "Expired" }] },
+              { param: "event", title: "Event", typeahead: true, options: [{ value: "all", label: "For every event" }, ...events.map((e) => ({ value: e.id, label: e.kind ? `${e.name} (${e.kind})` : e.name }))] },
+            ]}
+          />
           {writable && !editing && (
             <Button variant="primary" onClick={startNew}>
               + New notice
@@ -41,9 +51,9 @@ export function NoticesManager({ notices, events, writable }: { notices: NoticeR
           )}
         </div>
 
-        {notices.length ? (
+        {shown.length ? (
           <ul className="flex flex-col gap-3">
-            {notices.map((n) => (
+            {shown.map((n) => (
               <li key={n.id} className={`adm-panel p-4 ${n.expired ? "opacity-55" : ""} ${editing?.id === n.id ? "border-gold" : ""}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={n.tone === "important" ? "warn" : n.tone === "update" ? "info" : "mute"}>{n.tone}</Badge>

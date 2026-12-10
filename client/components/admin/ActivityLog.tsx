@@ -1,5 +1,6 @@
 "use client";
 
+import { Board, Cell, RankList, Reading, Readings } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Empty, Pager, fmtDate, useQueryState } from "./ui";
 
@@ -12,6 +13,20 @@ export function ActivityLog({ data }: { data: Data }) {
   const grouped = useGrouped<Row>(GROUPS[get("group")], 3);
   return (
     <>
+      <Board>
+        <Readings>
+          <Reading label="Actions matching" value={data.total.toLocaleString("en-IN")} note={`page ${data.page} of ${data.pages}`} tone="gold" />
+          <Reading label="Admins on record" value={String(data.people.length)} note="have done something" />
+          <Reading label="On this page" value={String(data.rows.length)} note={data.rows.length ? `since ${fmtDate(data.rows[data.rows.length - 1].at)}` : "nothing"} />
+          <Reading label="Latest" value={data.rows[0] ? fmtDate(data.rows[0].at).split(",")[0] : "—"} note={data.rows[0]?.by.split("@")[0] ?? ""} />
+        </Readings>
+        <Cell span={6} title="Who did the most" meta="on this page">
+          <RankList rows={data.rows} by={(r) => r.by} limit={5} empty="Nothing logged." />
+        </Cell>
+        <Cell span={6} title="What was done" meta="on this page">
+          <RankList rows={data.rows} by={(r) => r.action} limit={5} empty="Nothing logged." />
+        </Cell>
+      </Board>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterBar
           storageKey="activity"

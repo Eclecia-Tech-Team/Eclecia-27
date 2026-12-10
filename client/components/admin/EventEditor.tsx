@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
-import { EVENT_CATEGORIES } from "@/constants/event-categories";
+import { EVENT_CATEGORIES, categoryLabel } from "@/constants/event-categories";
 import { FEST_DAYS, durationLabel, minutesOf } from "@/constants/schedule";
 import { slugify, type EventInput } from "@/lib/admin/event-input";
 import { deleteEvent, saveEvent } from "@/lib/admin/actions/events";
@@ -97,14 +97,16 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="World">
+            <Field label="Category">
               <select className="adm-input" value={e.category} onChange={(ev) => set("category", ev.target.value as EventInput["category"])}>
                 {EVENT_CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {categoryLabel(c)}
+                  </option>
                 ))}
               </select>
             </Field>
-            <Field label="Kind" hint="e.g. Solo Singing, Street Play">
+            <Field label="Type of event" hint="What it is in plain words, e.g. Solo Singing, Street Play">
               <input className="adm-input" value={e.kind} maxLength={60} onChange={(ev) => set("kind", ev.target.value)} />
             </Field>
           </div>

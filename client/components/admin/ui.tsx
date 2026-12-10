@@ -188,13 +188,12 @@ export function Tag({ tone, children }: { tone?: "gold"; children: ReactNode }) 
   );
 }
 
-export function PageHeader({ eyebrow, title, sub, actions }: { eyebrow?: string; title: string; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, sub, actions }: { /** No longer shown; the sidebar already says where you are. */ eyebrow?: string; title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-[var(--a-line)] pb-4">
       <div className="min-w-0">
-        {eyebrow && <p className="adm-eyebrow mb-3">{eyebrow}</p>}
         <h1 className="adm-title text-parchment">{title}</h1>
-        {sub && <p className="mt-3 max-w-2xl text-[14.5px] leading-relaxed text-parchment/55">{sub}</p>}
+        {sub && <p className="mt-2 max-w-3xl text-[13.5px] leading-relaxed text-parchment/60">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -218,17 +217,21 @@ export function Panel({ title, action, children, className = "", pad = true }: {
 /** A figure with its label: the building block of every summary strip. */
 export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "gold" }) {
   return (
-    <div className="min-w-0">
-      <div className="adm-label">{label}</div>
-      <div className={`adm-figure mt-2.5 text-[38px] ${tone === "gold" ? "text-[#ffd875]" : "text-parchment"}`}>{value}</div>
-      {sub && <div className="mt-2 text-[12.5px] leading-snug text-parchment/50">{sub}</div>}
+    <div className="adm-reading" data-tone={tone}>
+      <span>{label}</span>
+      <b>{value}</b>
+      <small>{sub}</small>
     </div>
   );
 }
 
-/** Row of stats split by hairlines. */
+/** A band of stats sharing hairlines. */
 export function StatStrip({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`adm-panel grid grid-cols-2 gap-x-6 gap-y-6 px-5 py-5 sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none ${className}`}>{children}</div>;
+  return (
+    <div data-fit="" className={`adm-readings ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 export function Meter({ value, max, tone }: { value: number; max: number; tone?: "ok" | "info" }) {

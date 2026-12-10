@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import type { EventOption, RegistrationRow } from "@/lib/admin/queries";
 import type { TeamRow } from "@/lib/admin/teams";
 import { bulkVerify, updateRegistration } from "@/lib/admin/actions/registrations";
+import { Board, Cell, RankList, Reading, Readings, Split, tally } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { PersonDrawer } from "./PersonDrawer";
 import { TeamDrawer } from "./TeamDrawer";
-import { Badge, Button, CheckAll, Copy, Empty, Pager, Segmented, Stat, StatStrip, Switch, Tag, fmtDate, num, pct, rupees, useAction, useQueryState, useSelection } from "./ui";
+import { Badge, Button, CheckAll, Copy, Empty, Pager, Segmented, Switch, Tag, fmtDate, num, pct, rupees, useAction, useQueryState, useSelection } from "./ui";
 
-type Data = { total: number; verified: number; checkedIn: number; page: number; pages: number; rows: RegistrationRow[] };
+type Part = { name: string; n: number };
+type Data = { total: number; verified: number; checkedIn: number; page: number; pages: number; rows: RegistrationRow[]; breakdown: { solo: number; team: number; referred: number; today: number; people: number; events: Part[]; colleges: Part[] } };
 type Perms = { manage: boolean; verify: boolean; checkin: boolean; editPeople: boolean; mail: boolean };
 
 export function RegistrationsDesk({ data, teams, events, perms, initialPerson, initialTeam }: { data: Data | null; teams: TeamRow[] | null; events: EventOption[]; perms: Perms; initialPerson: string; initialTeam: string }) {
@@ -23,16 +25,17 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
   const sel = useSelection(data ? data.rows.map((r) => r.id) : teams ? teams.map((t) => t.id) : []);
 
   const PEOPLE: Record<string, (r: RegistrationRow) => string> = {
-    event: (r) => r.eventName,
+    event: (r) => (r.eventKind ? `${r.eventName} (${r.eventKind})` : r.eventName),
     college: (r) => r.participant.college || "No college on file",
     entry: (r) => (r.team ? r.team.name || r.team.code : "Solo"),
     confirmed: (r) => (r.verified ? "Confirmed" : "Not confirmed"),
     ref: (r) => r.referredBy || "No ambassador",
   };
   const TEAMS: Record<string, (t: TeamRow) => string> = {
-    event: (t) => t.eventName,
+    event: (t) => (t.eventKind ? `${t.eventName} (${t.eventKind})` : t.eventName),
     payment: (t) => (!t.paid ? "Free event" : t.payment === "completed" ? "Paid" : t.payment === "failed" ? "Payment failed" : "Payment pending"),
   };
+  const members = (teams ?? []).reduce((n, t) => n + t.size, 0);
   const groupedPeople = useGrouped<RegistrationRow>(PEOPLE[get("group")], 7);
   const groupedTeams = useGrouped<TeamRow>(TEAMS[get("group")], 7);
 
@@ -80,7 +83,7 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
                 ],
               },
               { param: "kind", title: "Entry", options: [{ value: "solo", label: "Solo" }, { value: "team", label: "In a team" }] },
-              { param: "event", title: "Event", typeahead: true, options: events.map((e) => ({ value: e.id, label: e.name })) },
+              { param: "event", title: "Event", typeahead: true, options: events.map((e) => ({ value: e.id, label: e.kind ? `${e.name} (${e.kind})` : e.name })) },
             ]}
             groups={[
               { value: "event", label: "Event" },
@@ -107,7 +110,7 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
                   { value: "failed", label: "Payment failed" },
                 ],
               },
-              { param: "event", title: "Event", typeahead: true, options: events.map((e) => ({ value: e.id, label: e.name })) },
+              { param: "event", title: "Event", typeahead: true, options: events.map((e) => ({ value: e.id, label: e.kind ? `${e.name} (${e.kind})` : e.name })) },
             ]}
             groups={[
               { value: "event", label: "Event" },
@@ -124,11 +127,33 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
 
       {data && (
         <>
-          <StatStrip className="mb-4">
-            <Stat label="Matching" value={num(data.total)} />
-            <Stat label="Confirmed" value={num(data.verified)} sub={pct(data.verified, data.total)} />
-            <Stat label="Checked in" value={num(data.checkedIn)} sub={pct(data.checkedIn, data.verified)} />
-          </StatStrip>
+          <Board>
+            <Readings>
+              <Reading label="Entries matching" value={num(data.total)} note={`${num(data.breakdown.people)} people`} tone="gold" />
+              <Reading label="Confirmed" value={num(data.verified)} note={pct(data.verified, data.total)} />
+              <Reading label="Not confirmed" value={num(data.total - data.verified)} note="payment or team pending" />
+              <Reading label="Checked in" value={num(data.checkedIn)} note={`${pct(data.checkedIn, data.verified)} of confirmed`} />
+              <Reading label="Solo entries" value={num(data.breakdown.solo)} note={pct(data.breakdown.solo, data.total)} />
+              <Reading label="In a team" value={num(data.breakdown.team)} note={pct(data.breakdown.team, data.total)} />
+              <Reading label="Via an ambassador" value={num(data.breakdown.referred)} note={pct(data.breakdown.referred, data.total)} />
+              <Reading label="Came in today" value={num(data.breakdown.today)} note="India time" />
+            </Readings>
+            <Cell span={4} title="Where they stand" meta={`${num(data.total)} entries`}>
+              <Split
+                parts={[
+                  { name: "Checked in", n: data.checkedIn },
+                  { name: "Confirmed, not in yet", n: Math.max(0, data.verified - data.checkedIn) },
+                  { name: "Not confirmed", n: data.total - data.verified },
+                ]}
+              />
+            </Cell>
+            <Cell span={4} title="Events in this list" meta="by entries">
+              <RankList rows={data.breakdown.events} by={(e) => e.name} weight={(e) => e.n} limit={5} empty="No entries match." />
+            </Cell>
+            <Cell span={4} title="Colleges in this list" meta="by entries">
+              <RankList rows={data.breakdown.colleges} by={(e) => e.name} weight={(e) => e.n} limit={5} empty="No entries match." />
+            </Cell>
+          </Board>
           {data.rows.length ? (
             <div className={`adm-panel overflow-x-auto transition-opacity ${filtering ? "opacity-60" : ""}`}>
               <table className="adm-table min-w-[1020px]">
@@ -163,6 +188,7 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
                       </td>
                       <td>
                         <div className="text-parchment/80">{r.eventName}</div>
+                        {r.eventKind && <div className="text-[12px] text-parchment/45">{r.eventKind}</div>}
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                           {r.code && <Copy text={r.code} />}
                           {r.referredBy && <Tag tone="gold">via {r.referredBy}</Tag>}
@@ -227,12 +253,27 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
 
       {teams && (
         <>
-          <StatStrip className="mb-4">
-            <Stat label="Teams" value={num(teams.length)} />
-            <Stat label="Members" value={num(teams.reduce((n, t) => n + t.size, 0))} />
-            <Stat label="Below minimum" value={num(teams.filter((t) => t.size < t.min).length)} />
-            <Stat label="Awaiting payment" value={num(teams.filter((t) => t.paid && t.payment !== "completed").length)} />
-          </StatStrip>
+          <Board>
+            <Readings>
+              <Reading label="Teams" value={num(teams.length)} note={`${num(new Set(teams.map((t) => t.eventId)).size)} events`} tone="gold" />
+              <Reading label="Members" value={num(members)} note={teams.length ? `${(members / teams.length).toFixed(1)} per team` : "no teams"} />
+              <Reading label="Below minimum size" value={num(teams.filter((t) => t.size < t.min).length)} note="cannot be confirmed yet" />
+              <Reading label="Full" value={num(teams.filter((t) => t.size >= t.max).length)} note="at maximum size" />
+              <Reading label="Awaiting payment" value={num(teams.filter((t) => t.paid && t.payment !== "completed").length)} note={rupees(teams.filter((t) => t.paid && t.payment !== "completed").reduce((n, t) => n + t.fee, 0))} />
+              <Reading label="Paid" value={num(teams.filter((t) => t.payment === "completed").length)} note={rupees(teams.filter((t) => t.payment === "completed").reduce((n, t) => n + t.fee, 0))} />
+              <Reading label="Members confirmed" value={num(teams.reduce((n, t) => n + t.verified, 0))} note={pct(teams.reduce((n, t) => n + t.verified, 0), members)} />
+              <Reading label="Members checked in" value={num(teams.reduce((n, t) => n + t.checkedIn, 0))} note="at the gate" />
+            </Readings>
+            <Cell span={4} title="Payment" meta={`${num(teams.length)} teams`}>
+              <Split parts={tally(teams, (t) => (!t.paid ? "Free event" : t.payment === "completed" ? "Paid" : t.payment === "failed" ? "Payment failed" : "Payment pending"))} />
+            </Cell>
+            <Cell span={4} title="Teams by event">
+              <RankList rows={teams} by={(t) => (t.eventKind ? `${t.eventName} (${t.eventKind})` : t.eventName)} limit={5} empty="No teams match." />
+            </Cell>
+            <Cell span={4} title="Team size" meta="members per team">
+              <Split parts={tally(teams, (t) => `${t.size} member${t.size === 1 ? "" : "s"}`).sort((a, b) => parseInt(a.name) - parseInt(b.name))} />
+            </Cell>
+          </Board>
           {teams.length ? (
             <div className={`adm-panel overflow-x-auto transition-opacity ${filtering ? "opacity-60" : ""}`}>
               <table className="adm-table min-w-[900px]">
@@ -261,7 +302,10 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
                           <Copy text={t.code} />
                         </div>
                       </td>
-                      <td className="text-parchment/75">{t.eventName}</td>
+                      <td className="text-parchment/75">
+                        {t.eventName}
+                        {t.eventKind && <div className="text-[12px] text-parchment/45">{t.eventKind}</div>}
+                      </td>
                       <td>
                         <div className="text-parchment/85">{t.leader}</div>
                         <div className="text-[12px] text-parchment/45">{t.leaderEmail}</div>

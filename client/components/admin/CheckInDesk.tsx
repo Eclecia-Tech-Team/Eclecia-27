@@ -207,7 +207,7 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
   const admitted = history.filter((h) => h.status === "success" && h.action === "entry").length;
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 xl:mx-0">
       <div className="adm-panel flex flex-col gap-3 p-4">
         <select
           className="adm-input text-[15px]"
@@ -223,7 +223,7 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
           <option value="">Pick the event you&apos;re checking in</option>
           {events.map((e) => (
             <option key={e.id} value={e.id}>
-              {e.name}
+              {e.kind ? `${e.name} (${e.kind})` : e.name}
             </option>
           ))}
         </select>

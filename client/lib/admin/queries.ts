@@ -174,12 +174,14 @@ export async function listEvents(): Promise<EventRow[]> {
 export async function eventOptions() {
   await connect();
   const events = await Event.find()
-    .select("eventName category isTeamEvent isFoodProvided")
+    .select("eventName kind category isTeamEvent isFoodProvided")
     .sort({ eventName: 1 })
-    .lean<{ _id: mongoose.Types.ObjectId; eventName: string; category: string; isTeamEvent: boolean; isFoodProvided?: boolean }[]>();
+    .lean<{ _id: mongoose.Types.ObjectId; eventName: string; kind?: string; category: string; isTeamEvent: boolean; isFoodProvided?: boolean }[]>();
   return events.map((e) => ({
     id: e._id.toString(),
     name: e.eventName,
+    /** What the event is in plain words ("Western Band Competition"). */
+    kind: e.kind ?? "",
     category: e.category,
     isTeamEvent: e.isTeamEvent,
     isFoodProvided: Boolean(e.isFoodProvided),
@@ -293,6 +295,8 @@ export interface RegistrationRow {
   code: string;
   eventId: string;
   eventName: string;
+  /** What the event is in plain words ("Street Play"). */
+  eventKind: string;
   participant: { id: string; name: string; username: string; email: string; phone: string; college: string; stream: string };
   team: { id: string; name: string; code: string; payment: string | null; size: number; min: number; isLeader: boolean } | null;
   verified: boolean;
@@ -348,7 +352,7 @@ async function registrationQuery(f: RegistrationFilter) {
 type PopulatedReg = {
   _id: mongoose.Types.ObjectId;
   registrationCode?: string;
-  eventId: { _id: mongoose.Types.ObjectId; eventName: string; minMembersPerTeam?: number; isPaidEvent?: boolean; fees?: number } | null;
+  eventId: { _id: mongoose.Types.ObjectId; eventName: string; kind?: string; minMembersPerTeam?: number; isPaidEvent?: boolean; fees?: number } | null;
   referredByCode?: string;
   participant: { _id: mongoose.Types.ObjectId; fullName?: string; username: string; email: string; phoneNumber?: string; college?: string; stream?: string } | null;
   teamId: { _id: mongoose.Types.ObjectId; teamName?: string; teamCode: string; paymentStatus?: string; teamLeader: mongoose.Types.ObjectId; team: mongoose.Types.ObjectId[] } | null;
@@ -366,6 +370,7 @@ function toRow(r: PopulatedReg): RegistrationRow {
     code: r.registrationCode ?? "",
     eventId: r.eventId?._id.toString() ?? "",
     eventName: r.eventId?.eventName ?? "(deleted event)",
+    eventKind: r.eventId?.kind ?? "",
     participant: {
       id: p?._id.toString() ?? "",
       name: p?.fullName || p?.username || "(deleted user)",
@@ -399,7 +404,7 @@ function toRow(r: PopulatedReg): RegistrationRow {
 
 const populateReg = <T,>(q: T) =>
   (q as unknown as mongoose.Query<unknown, unknown>)
-    .populate("eventId", "eventName minMembersPerTeam isPaidEvent fees")
+    .populate("eventId", "eventName kind minMembersPerTeam isPaidEvent fees")
     .populate("participant", "fullName username email phoneNumber college stream")
     .populate("teamId", "teamName teamCode paymentStatus teamLeader team");
 
@@ -411,11 +416,50 @@ export async function listRegistrations(f: RegistrationFilter) {
     Registration.countDocuments(query),
     populateReg(Registration.find(query).sort({ createdAt: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).lean<PopulatedReg[]>(),
   ]);
-  const [verified, checkedIn] = await Promise.all([
+  const startOfDay = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}T00:00:00+05:30`);
+  type Count = { _id: string | null; n: number };
+  const [verified, checkedIn, facets] = await Promise.all([
     Registration.countDocuments({ ...query, verified: true }),
     Registration.countDocuments({ ...query, checkedIn: true }),
+    // Everything the summary above the list needs, for the whole filtered set (not just this page).
+    Registration.aggregate<{ kind: { _id: boolean; n: number }[]; referred: { n: number }[]; today: { n: number }[]; people: { n: number }[]; events: Count[]; colleges: Count[] }>([
+      { $match: query },
+      {
+        $facet: {
+          kind: [{ $group: { _id: "$isInTeam", n: { $sum: 1 } } }],
+          referred: [{ $match: { referredByCode: { $exists: true, $nin: [null, ""] } } }, { $count: "n" }],
+          today: [{ $match: { createdAt: { $gte: startOfDay } } }, { $count: "n" }],
+          people: [{ $group: { _id: "$participant" } }, { $count: "n" }],
+          events: [
+            { $group: { _id: "$eventId", n: { $sum: 1 } } },
+            { $sort: { n: -1 } },
+            { $limit: 30 },
+            { $lookup: { from: Event.collection.name, localField: "_id", foreignField: "_id", as: "e" } },
+            { $project: { n: 1, _id: { $concat: [{ $ifNull: [{ $first: "$e.eventName" }, "(deleted event)"] }, { $cond: [{ $gt: [{ $strLenCP: { $ifNull: [{ $first: "$e.kind" }, ""] } }, 0] }, { $concat: [" (", { $first: "$e.kind" }, ")"] }, ""] }] } } },
+          ],
+          colleges: [
+            { $lookup: { from: User.collection.name, localField: "participant", foreignField: "_id", as: "u" } },
+            { $group: { _id: { $toLower: { $trim: { input: { $ifNull: [{ $first: "$u.college" }, ""] } } } }, name: { $first: { $first: "$u.college" } }, n: { $sum: 1 } } },
+            { $sort: { n: -1 } },
+            { $limit: 30 },
+            { $project: { n: 1, _id: { $ifNull: ["$name", ""] } } },
+          ],
+        },
+      },
+    ]),
   ]);
-  return { total, verified, checkedIn, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map(toRow) };
+  const f0 = facets[0];
+  const named = (rows: Count[] | undefined, blank: string) => (rows ?? []).map((r) => ({ name: (r._id ?? "").trim() || blank, n: r.n }));
+  const breakdown = {
+    solo: f0?.kind.find((k) => !k._id)?.n ?? 0,
+    team: f0?.kind.find((k) => k._id)?.n ?? 0,
+    referred: f0?.referred[0]?.n ?? 0,
+    today: f0?.today[0]?.n ?? 0,
+    people: f0?.people[0]?.n ?? 0,
+    events: named(f0?.events, "(deleted event)"),
+    colleges: named(f0?.colleges, "No college on file"),
+  };
+  return { total, verified, checkedIn, breakdown, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map(toRow) };
 }
 
 /** Everything matching the filter, for CSV export. */
@@ -498,7 +542,7 @@ export async function listParticipants(f: { q?: string; qin?: string; filter?: s
 export async function listResults() {
   await connect();
   const [events, results] = await Promise.all([
-    Event.find().select("eventName category isTeamEvent").sort({ category: 1, eventName: 1 }).lean<{ _id: mongoose.Types.ObjectId; eventName: string; category: string; isTeamEvent: boolean }[]>(),
+    Event.find().select("eventName kind category isTeamEvent").sort({ category: 1, eventName: 1 }).lean<{ _id: mongoose.Types.ObjectId; eventName: string; kind?: string; category: string; isTeamEvent: boolean }[]>(),
     EventResult.find().select("eventId isPublished entries updatedAt").lean<{ eventId: mongoose.Types.ObjectId; isPublished: boolean; entries: IResultEntry[]; updatedAt: Date }[]>(),
   ]);
   const byEvent = new Map(results.map((r) => [r.eventId.toString(), r]));
@@ -507,6 +551,7 @@ export async function listResults() {
     return {
       id: e._id.toString(),
       name: e.eventName,
+      kind: e.kind ?? "",
       category: e.category,
       isTeamEvent: e.isTeamEvent,
       state: !r ? ("none" as const) : r.isPublished ? ("published" as const) : ("draft" as const),
@@ -648,7 +693,34 @@ export async function participantTotals() {
     User.countDocuments({ createdAt: { $gte: weekAgo } }),
     Registration.distinct("participant").then((ids) => ids.length),
   ]);
-  return { total, complete, unverified, google, thisWeek, registered };
+  const since = new Date(Date.now() - 14 * 86_400_000);
+  const dayOf = { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "Asia/Kolkata" } };
+  const fold = (field: string) => [
+    { $group: { _id: { $toLower: { $trim: { input: { $ifNull: [field, ""] } } } }, name: { $first: field }, n: { $sum: 1 } } },
+    { $match: { _id: { $ne: "" } } },
+    { $sort: { n: -1 as const } },
+    { $limit: 40 },
+  ];
+  const [collegeRows, streamRows, dayRows] = await Promise.all([
+    User.aggregate<{ _id: string; name: string; n: number }>(fold("$college")),
+    User.aggregate<{ _id: string; name: string; n: number }>(fold("$stream")),
+    User.aggregate<{ _id: string; n: number }>([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: dayOf, n: { $sum: 1 } } }]),
+  ]);
+  const perDay = new Map(dayRows.map((r) => [r._id, r.n]));
+  const days = Array.from({ length: 14 }, (_, i) => perDay.get(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() - (13 - i) * 86_400_000))) ?? 0);
+  return {
+    total,
+    complete,
+    unverified,
+    google,
+    thisWeek,
+    registered,
+    /** New accounts per day, last 14 days, oldest first. */
+    days,
+    collegeCount: collegeRows.length,
+    colleges: collegeRows.map((c) => ({ name: (c.name ?? "").trim(), n: c.n })),
+    streams: streamRows.map((c) => ({ name: (c.name ?? "").trim(), n: c.n })),
+  };
 }
 
 /* ---------- Mail desk ---------- */

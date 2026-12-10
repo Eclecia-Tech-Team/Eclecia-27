@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { GRAD_YEARS } from "@/constants/graduation";
 import type { AmbassadorReferral, AmbassadorRow } from "@/lib/admin/ambassadors";
 import { loadReferrals, recountReferrals, removeAmbassador, setAmbassadorStatus, updateAmbassador } from "@/lib/admin/actions/ambassadors";
+import { Board, Cell, RankList, Reading, Readings, Split, tally } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
-import { Badge, Button, CheckAll, ConfirmButton, Copy, Drawer, Empty, Field, Segmented, SortTh, Stat, StatStrip, fmtDate, fmtDay, num, toast, useAction, useQueryState, useSelection, useSort } from "./ui";
+import { Badge, Button, CheckAll, ConfirmButton, Copy, Drawer, Empty, Field, Segmented, SortTh, Stat, fmtDate, fmtDay, num, pct, toast, useAction, useQueryState, useSelection, useSort } from "./ui";
 
 type Row = AmbassadorRow & { rank: number };
 type Totals = { all: number; active: number; pending: number; suspended: number; referrals: number; confirmed: number; colleges: number };
@@ -16,7 +17,7 @@ const LABEL = { active: "Active", pending: "Awaiting approval", suspended: "Susp
 
 export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writable, canMail, canSeeRegs }: { rows: Row[]; totals: Totals; programOpen: boolean; autoApprove: boolean; writable: boolean; canMail: boolean; canSeeRegs: boolean }) {
   const router = useRouter();
-  const { get, set, pending: filtering } = useQueryState();
+  const { get, pending: filtering } = useQueryState();
   const { run, pending } = useAction();
   const { sorted, sort, toggle } = useSort<Row>(rows, { key: "rank" });
   const sel = useSelection(sorted.map((a) => a.id));
@@ -27,38 +28,49 @@ export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writab
 
   return (
     <>
-      <StatStrip className="mb-6">
-        <Stat label="Ambassadors" value={num(totals.all)} sub={`${num(totals.colleges)} colleges`} />
-        <Stat label="Active" value={num(totals.active)} sub={totals.pending ? `${totals.pending} awaiting approval` : totals.suspended ? `${totals.suspended} suspended` : "All approved"} />
-        <Stat label="Confirmed referrals" value={num(totals.confirmed)} sub={`${num(totals.referrals)} including unpaid`} tone="gold" />
-        <div className="min-w-0">
-          <div className="adm-label">Programme</div>
-          <div className="mt-2.5 flex flex-col gap-1">
-            <Badge tone={programOpen ? "ok" : "bad"}>{programOpen ? "Taking new ambassadors" : "Closed to new ambassadors"}</Badge>
-            <Badge tone="mute">{autoApprove ? "New ones are active at once" : "New ones wait for approval"}</Badge>
+      <Board>
+        <Readings>
+          <Reading label="Ambassadors" value={num(totals.all)} note={`${num(totals.colleges)} colleges`} tone="gold" />
+          <Reading label="Active" value={num(totals.active)} note={pct(totals.active, totals.all)} />
+          <Reading label="Awaiting approval" value={num(totals.pending)} note={autoApprove ? "new ones go live at once" : "need an admin"} tone={totals.pending ? "gold" : undefined} />
+          <Reading label="Suspended" value={num(totals.suspended)} note="codes switched off" />
+          <Reading label="Confirmed referrals" value={num(totals.confirmed)} note={`${num(totals.referrals)} including unpaid`} />
+          <Reading label="People brought in" value={num(rows.reduce((n, a) => n + a.people, 0))} note="in this list" />
+          <Reading label="With no referrals" value={num(rows.filter((a) => !a.referrals).length)} note="in this list" />
+          <div className="flex flex-col gap-1.5">
+            <Badge tone={programOpen ? "ok" : "bad"}>{programOpen ? "Taking new ambassadors" : "Closed to new ones"}</Badge>
+            <Badge tone="mute">{autoApprove ? "Approved automatically" : "Approved by hand"}</Badge>
+            <Link href="/admin/settings" className="adm-link text-[12px]">
+              Change in settings →
+            </Link>
           </div>
-          <Link href="/admin/settings" className="adm-link mt-2 inline-block text-[12.5px]">
-            Change in settings →
-          </Link>
-        </div>
-      </StatStrip>
+        </Readings>
+        <Cell span={4} title="Status" meta={`${num(rows.length)} in this list`}>
+          <Split parts={(["active", "pending", "suspended"] as const).map((k) => ({ name: LABEL[k], n: rows.filter((a) => a.status === k).length }))} />
+        </Cell>
+        <Cell span={4} title="Top ambassadors" meta="confirmed referrals">
+          <RankList rows={rows} by={(a) => `${a.name} · ${a.college}`} weight={(a) => a.confirmed} limit={5} empty="No confirmed referrals yet." />
+        </Cell>
+        <Cell span={4} title="Colleges" meta="by referrals">
+          {rows.some((a) => a.referrals) ? <RankList rows={rows} by={(a) => a.college} weight={(a) => a.referrals} limit={5} /> : <Split parts={tally(rows, (a) => a.college).slice(0, 6)} />}
+        </Cell>
+      </Board>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Segmented
-          label="Status"
-          value={(get("status") || "all") as "all" | "active" | "pending" | "suspended"}
-          onChange={(v) => set({ status: v === "all" ? null : v })}
-          options={[
-            { value: "all", label: "All" },
-            { value: "active", label: "Active" },
-            { value: "pending", label: `Awaiting${totals.pending ? ` · ${totals.pending}` : ""}` },
-            { value: "suspended", label: "Suspended" },
-          ]}
-        />
         <FilterBar
           storageKey="ambassadors"
           placeholder="Search by name, college, code or email…"
-          sections={[]}
+          sections={[
+            {
+              param: "status",
+              title: "Status",
+              options: [
+                { value: "active", label: "Active" },
+                { value: "pending", label: `Awaiting approval${totals.pending ? ` · ${totals.pending}` : ""}` },
+                { value: "suspended", label: "Suspended" },
+              ],
+            },
+          ]}
           groups={[
             { value: "college", label: "College" },
             { value: "status", label: "Status" },

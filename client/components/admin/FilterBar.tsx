@@ -258,7 +258,7 @@ export function FilterBar({ placeholder = "Search…", fields = ANY, sections, g
           </button>
         )}
         <button type="button" className="adm-fbar-btn adm-fbar-toggle" aria-label="Filters, group by and saved searches" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
-          <span className="hidden sm:inline">Filters</span>
+          <span>Filters</span>
           <span className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
             <Icon d={I.down} />
           </span>

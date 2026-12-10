@@ -24,6 +24,7 @@ export interface PaymentRow {
   phone: string;
   eventId: string;
   eventName: string;
+  eventKind: string;
   team: string;
   members: number;
   min: number;
@@ -34,7 +35,7 @@ export interface PaymentRow {
 
 export async function listPayments(f: { eventId?: string; status?: string; q?: string }) {
   await connect();
-  const paidEvents = await Event.find({ isPaidEvent: true }).select("eventName fees isTeamEvent").lean<{ _id: Id; eventName: string; fees?: number; isTeamEvent: boolean }[]>();
+  const paidEvents = await Event.find({ isPaidEvent: true }).select("eventName kind fees isTeamEvent").lean<{ _id: Id; eventName: string; kind?: string; fees?: number; isTeamEvent: boolean }[]>();
   const eventById = new Map(paidEvents.map((e) => [String(e._id), e]));
   const soloEventIds = paidEvents.filter((e) => !e.isTeamEvent && (!isId(f.eventId) || String(e._id) === f.eventId)).map((e) => e._id);
 
@@ -68,6 +69,7 @@ export async function listPayments(f: { eventId?: string; status?: string; q?: s
         phone: r.participant?.phoneNumber ?? "",
         eventId: String(r.eventId),
         eventName: e?.eventName ?? "",
+        eventKind: e?.kind ?? "",
         team: "",
         members: 1,
         min: 1,
@@ -88,6 +90,7 @@ export async function listPayments(f: { eventId?: string; status?: string; q?: s
         phone: "",
         eventId: t.eventId,
         eventName: t.eventName,
+        eventKind: t.eventKind,
         team: t.name || t.code,
         members: t.size,
         min: t.min,
@@ -105,5 +108,5 @@ export async function listPayments(f: { eventId?: string; status?: string; q?: s
     failed: rows.filter((r) => r.status === "failed").length,
   };
   if (f.status === "paid" || f.status === "pending" || f.status === "failed") rows = rows.filter((r) => r.status === f.status);
-  return { rows, totals, events: paidEvents.map((e) => ({ id: String(e._id), name: e.eventName })).sort((a, b) => a.name.localeCompare(b.name)) };
+  return { rows, totals, events: paidEvents.map((e) => ({ id: String(e._id), name: e.eventName, kind: e.kind ?? "" })).sort((a, b) => a.name.localeCompare(b.name)) };
 }

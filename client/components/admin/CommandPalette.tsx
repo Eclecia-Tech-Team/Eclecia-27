@@ -66,7 +66,7 @@ export function CommandPalette({ open, onClose, admin }: { open: boolean; onClos
             <circle cx="7" cy="7" r="4.5" />
             <path d="M10.5 10.5L14 14" strokeLinecap="round" />
           </svg>
-          <input
+          <input data-bare=""
             ref={inputRef}
             value={q}
             onChange={(e) => {
