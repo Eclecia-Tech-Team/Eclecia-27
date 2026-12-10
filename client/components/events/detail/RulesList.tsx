@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 /** Rules shown before "Read all": events carry up to 15, which is a wall of text on a phone. */
 const PREVIEW = 5;
@@ -26,6 +26,20 @@ export function RulesList({ rules }: { rules: string[] }) {
   const collapsible = rules.length > PREVIEW + 1;
   const collapsed = collapsible && !open;
   const shown = collapsed ? rules.slice(0, PREVIEW) : rules;
+  // Height before "Read all" / "Show fewer" changes the list, so the list can glide to its new height.
+  const fromHeight = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const from = fromHeight.current;
+    fromHeight.current = null;
+    if (!list || from === null || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = list.offsetHeight;
+    list.animate([{ height: `${from}px`, overflow: "hidden" }, { height: `${to}px`, overflow: "hidden" }], {
+      duration: Math.min(900, 380 + Math.abs(to - from) * 0.35),
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+    });
+  }, [open]);
 
   return (
     <>
@@ -43,7 +57,8 @@ export function RulesList({ rules }: { rules: string[] }) {
           const { label, text } = split(rule);
           return (
             // --i: the row's turn when the list first rises into view.
-            <li key={i} className="ev-rule" style={{ "--i": i } as CSSProperties}>
+            // Rows added by "Read all" rise in one after another as the list opens.
+            <li key={i} className="ev-rule" data-added={open && i >= PREVIEW ? "" : undefined} style={{ "--i": i, "--j": i - PREVIEW } as CSSProperties}>
               <span aria-hidden className="ev-rule-num">
                 {i + 1}
               </span>
@@ -65,6 +80,7 @@ export function RulesList({ rules }: { rules: string[] }) {
             if (open && (listRef.current?.getBoundingClientRect().top ?? 0) < 0) {
               listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             }
+            fromHeight.current = listRef.current?.offsetHeight ?? null;
             setOpen((o) => !o);
           }}
           className="relative mt-2 ml-[2.6rem] inline-flex min-h-11 items-center gap-2 font-mono text-[11px] uppercase tracking-[0.25em] text-gold transition-colors hover:text-parchment"

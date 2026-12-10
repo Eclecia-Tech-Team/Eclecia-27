@@ -276,7 +276,7 @@
 .ev-chart-value[data-tba] { font-weight: 500; font-style: italic; color: rgba(236, 228, 210, 0.5); }
 /* Not announced yet: the same place, in a quieter italic, smaller than the figure it stands in for. */
 .ev-chart-prize-value[data-tba] { font-size: clamp(22px, 5.6vw, 28px); font-weight: 500; font-style: italic; color: rgba(244, 214, 150, 0.7); }
-.ev-leaf-time[data-tba] { font-weight: 500; font-style: italic; color: rgba(236, 228, 210, 0.6); }
+.ev-leaf-time[data-tba] { white-space: normal; font-weight: 500; font-style: italic; color: rgba(236, 228, 210, 0.6); }
 .ev-chart-note {
   margin-top: 1px;
   font-family: var(--font-cormorant), Georgia, serif;
@@ -329,6 +329,38 @@
   line-height: 1;
   color: #f4d696;
 }
+
+/* Prize pool under wraps: a closed eye; hover or tap opens it and the line turns over to a promise. */
+.ev-prize-tease { display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
+.ev-prize-peek {
+  position: relative; display: inline-flex; align-items: center; padding: 0 4px; cursor: pointer;
+  font-family: var(--font-cormorant), Georgia, serif; font-size: clamp(22px, 5.6vw, 28px); font-weight: 600; font-style: italic; line-height: 1.1;
+  color: #f4d696; background: none; border: 0;
+}
+.ev-prize-faces { display: grid; }
+.ev-prize-face { grid-area: 1 / 1; transition: opacity 0.45s, transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.45s; }
+/* The sealed line carries a slow gold glint, like light catching a wax seal. */
+.ev-prize-face[data-face="shut"] {
+  background: linear-gradient(100deg, #c99a45 0%, #f4d696 40%, #fff3d0 50%, #f4d696 60%, #c99a45 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: ev-prize-glint 4.5s ease-in-out infinite;
+}
+.ev-prize-face[data-face="open"] { opacity: 0; transform: translateY(8px); filter: blur(4px); white-space: nowrap; font-size: 0.78em; }
+.ev-prize-tease[data-open] .ev-prize-face[data-face="shut"] { opacity: 0; transform: translateY(-8px); filter: blur(4px); }
+.ev-prize-tease[data-open] .ev-prize-face[data-face="open"] { opacity: 1; transform: none; filter: none; }
+.ev-prize-eye {
+  /* Hangs off the right of the words, so "Under wraps" and the hint under it share one centre. */
+  position: absolute; left: 100%; top: 50%; margin: -12px 0 0 6px; display: grid; place-items: center; width: 24px; height: 24px; color: #f0c96d;
+}
+.ev-prize-eye svg { grid-area: 1 / 1; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.35s, transform 0.45s; }
+.ev-prize-eye svg[data-eye="open"] { opacity: 0; transform: scaleY(0.2); }
+.ev-prize-tease[data-open] .ev-prize-eye { filter: drop-shadow(0 0 6px rgba(217, 164, 65, 0.6)); }
+.ev-prize-tease[data-open] .ev-prize-eye svg[data-eye="shut"] { opacity: 0; transform: scaleY(0.2); }
+.ev-prize-tease[data-open] .ev-prize-eye svg[data-eye="open"] { opacity: 1; transform: none; }
+.ev-prize-hint { margin-top: -1px; line-height: 1.1; font-family: var(--font-cormorant), Georgia, serif; font-size: 12.5px; font-style: italic; color: rgba(236, 228, 210, 0.6); transition: color 0.4s; }
+.ev-prize-tease[data-open] .ev-prize-hint { color: rgba(244, 214, 150, 0.85); }
+@keyframes ev-prize-glint { 0%, 55% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-prize-face[data-face="shut"] { animation: none; } }
 
 /* Tablets: the same, with more room. */
 @media (min-width: 640px) {
@@ -441,7 +473,7 @@
   .ev-leaf-month { display: block; font-family: var(--font-taiganja), Georgia, serif; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #f0c96d; }
   .ev-leaf-day { display: block; margin-top: 2px; font-family: var(--font-cormorant), Georgia, serif; font-size: clamp(64px, 21vw, 84px); font-weight: 600; line-height: 0.9; color: #f4d696; }
   .ev-leaf-year { display: block; margin-top: 2px; font-family: var(--font-cormorant), Georgia, serif; font-size: 15px; font-style: italic; color: rgba(236, 228, 210, 0.85); }
-  .ev-leaf-time { position: relative; display: block; margin-top: 9px; padding-top: 9px; font-family: var(--font-cormorant), Georgia, serif; font-size: 15.5px; font-weight: 600; line-height: 1.2; text-wrap: balance; color: #f6eedb; }
+  .ev-leaf-time { position: relative; display: block; margin-top: 9px; padding-top: 9px; font-family: var(--font-cormorant), Georgia, serif; font-size: min(15.5px, 3.7vw); font-weight: 600; line-height: 1.2; white-space: nowrap; letter-spacing: -0.01em; color: #f6eedb; }
   .ev-leaf-time::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 1px; background: rgba(240, 201, 109, 0.45); }
 
   /* Where, format, entry: a row of three with fading hairlines between. */
@@ -976,6 +1008,27 @@
 .ev-note { margin-top: 20px; text-align: center; }
 .ev-team .ev-note { text-align: left; }
 .ev-note-label { color: #e6c06a; }
+/* Settled entry: a crowning line at the very top of the registration card. The words carry a slow
+   light sweeping through green and gold, between two hairlines that end in diamonds. */
+.ev-reg-seal {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 18px;
+}
+.ev-reg-seal::before,
+.ev-reg-seal::after {
+  content: ""; flex: 1; max-width: 72px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(169, 219, 178, 0.8));
+  mask: radial-gradient(circle at 100% 50%, #000 3px, transparent 3.5px) right / 8px 8px no-repeat, linear-gradient(#000, #000);
+}
+.ev-reg-seal::after { background: linear-gradient(270deg, transparent, rgba(169, 219, 178, 0.8)); }
+.ev-reg-seal-text {
+  position: relative;
+  font-family: var(--font-taiganja), Georgia, serif; font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
+  background: linear-gradient(100deg, #8fd19c 0%, #a6dcae 35%, #e6c06a 50%, #a6dcae 65%, #8fd19c 100%) 0 0 / 260% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: ev-seal-sheen 5s ease-in-out infinite;
+}
+@keyframes ev-seal-sheen { 0%, 40% { background-position: 100% 0; } 100% { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-reg-seal-text { animation: none; } }
 .ev-note-text { margin-top: 6px; font-size: 14px; line-height: 1.5; color: rgba(236, 228, 210, 0.7); }
 
 /* Codes: no box. A small label over the code; the prefix dimmer than the code itself. */
@@ -1008,27 +1061,6 @@
 
 /* Fields: a gold underline, no box. */
 .ev-input {
-/* Settled entry: a crowning line at the very top of the registration card. The words carry a slow
-   light sweeping through green and gold, between two hairlines that end in diamonds. */
-.ev-reg-seal {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 18px;
-}
-.ev-reg-seal::before,
-.ev-reg-seal::after {
-  content: ""; flex: 1; max-width: 72px; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(169, 219, 178, 0.8));
-  mask: radial-gradient(circle at 100% 50%, #000 3px, transparent 3.5px) right / 8px 8px no-repeat, linear-gradient(#000, #000);
-}
-.ev-reg-seal::after { background: linear-gradient(270deg, transparent, rgba(169, 219, 178, 0.8)); }
-.ev-reg-seal-text {
-  position: relative;
-  font-family: var(--font-taiganja), Georgia, serif; font-size: 15px; letter-spacing: 0.24em; text-transform: uppercase; white-space: nowrap;
-  background: linear-gradient(100deg, #8fd19c 0%, #a6dcae 35%, #e6c06a 50%, #a6dcae 65%, #8fd19c 100%) 0 0 / 260% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: ev-seal-sheen 5s ease-in-out infinite;
-}
-@keyframes ev-seal-sheen { 0%, 40% { background-position: 100% 0; } 100% { background-position: -60% 0; } }
-@media (prefers-reduced-motion: reduce) { .ev-reg-seal-text { animation: none; } }
   width: 100%;
   border: 0;
   border-bottom: 1px solid rgba(217, 164, 65, 0.35);
@@ -1401,12 +1433,23 @@ a:hover > .ev-call { background: rgba(217, 164, 65, 0.14); border-color: var(--g
   /* One or two events fit the screen: centre them instead of leaving them against the left edge. */
   .ev-arcade:has(> li:nth-last-child(-n + 2):first-child) { justify-content: center; }
   .ev-niche-name { font-size: 20px; }
+  /* More niches off screen: that edge fades out, so a half-seen arch reads as "keep going". */
+  .ev-rail { --fade-l: 0px; --fade-r: 0px; }
+  .ev-rail[data-start] { --fade-l: 40px; }
+  .ev-rail[data-end] { --fade-r: 40px; }
+  .ev-rail .ev-arcade {
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  }
+  /* Quiet hint under the row: one hairline track per event, the ones in view lit. */
+  .ev-rail-nav { display: flex; justify-content: center; margin-top: 18px; }
+  .ev-rail-dots { display: flex; gap: 6px; }
+  .ev-rail-dot { width: 14px; height: 2px; padding: 0; border-radius: 2px; background: rgba(217, 164, 65, 0.2); transition: background 0.4s; }
+  .ev-rail-dot[data-on] { background: rgba(217, 164, 65, 0.7); }
 }
 
 /* ---- Closing scene: the eclipse setting behind the landing's hills ----
    One line and the way in, then the landscape: the eclipse (--e wide) half
-   sunk in the valley, the hills in front of it, the veena and the mudra hand
-   in the corners. */
+   sunk in the valley, the hills in front of it. */
 
 .ev-closing {
   position: relative;
@@ -1466,14 +1509,6 @@ a:hover > .ev-call { background: rgba(217, 164, 65, 0.14); border-color: var(--g
   height: auto;
   aspect-ratio: 1672 / 941;
 }
-.ev-closing-veena,
-.ev-closing-hand {
-  bottom: 3%;
-  z-index: 2;
-  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.75));
-}
-.ev-closing-veena { left: 2%; width: clamp(140px, 23vw, 350px); }
-.ev-closing-hand { right: 4%; width: clamp(92px, 13.5vw, 215px); }
 
 /* ---- Phones: register bar pinned to the bottom while the card is off screen ---- */
 
@@ -1623,6 +1658,8 @@ a:hover > .ev-call { background: rgba(217, 164, 65, 0.14); border-color: var(--g
 [data-reveal="wait"] .ev-orn::after { transform: scaleX(0); }
 /* Rules rise in one after another. */
 [data-reveal="in"] .ev-rules[data-stagger] .ev-rule { animation: ev-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 85ms + 0.3s); }
+/* "Read all": the list glides open (RulesList) while the extra rules rise in, one after another. */
+.ev-rule[data-added] { animation: ev-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--j, 0) * 70ms + 0.08s); }
 /* More from this world: the heading rises, the banners part like curtains (then sway, as on the
    schedule), and the niches arrive one by one. */
 .ev-more[data-reveal="wait"] { opacity: 1; transform: none; }
@@ -1634,15 +1671,10 @@ a:hover > .ev-call { background: rgba(217, 164, 65, 0.14); border-color: var(--g
 .ev-more[data-reveal="wait"] .ev-more-banner { opacity: 0; transform: translateX(130px); }
 .ev-more[data-reveal="wait"] .ev-arcade > li { opacity: 0; }
 .ev-more[data-reveal="in"] .ev-arcade > li { animation: ev-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 130ms + 0.35s); }
-/* The closing scene: the line rises, the veena and the hand come up from the foot of the hills. */
+/* The closing scene: the line rises into place. */
 .ev-closing[data-reveal="wait"] { opacity: 1; transform: none; }
-.ev-closing-copy,
-.ev-closing-veena,
-.ev-closing-hand { transition: opacity 1.1s ease, transform 1.4s cubic-bezier(0.22, 1, 0.36, 1); }
-.ev-closing-veena,
-.ev-closing-hand { transition-delay: 0.25s; }
+.ev-closing-copy { transition: opacity 1.1s ease, transform 1.4s cubic-bezier(0.22, 1, 0.36, 1); }
 .ev-closing[data-reveal="wait"] .ev-closing-copy { opacity: 0; transform: translateY(34px); }
-.ev-closing[data-reveal="wait"] :is(.ev-closing-veena, .ev-closing-hand) { opacity: 0; transform: translateY(40%); }
 /* Where the browser can tie motion to scrolling, the eclipse sets behind the ridge as the scene scrolls in. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -1695,8 +1727,6 @@ a:hover > .ev-call { background: rgba(217, 164, 65, 0.14); border-color: var(--g
   .ev-more-head,
   .ev-more-banner,
   .ev-closing-copy,
-  .ev-closing-veena,
-  .ev-closing-hand,
   .ev-rule-num,
   .ev-regbar,
   .ev-niche { transition: none; }

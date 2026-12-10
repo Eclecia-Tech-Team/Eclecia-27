@@ -7,9 +7,22 @@ import { atlasArt } from "@/constants/events";
 import { PLACE_LABEL } from "@/lib/admin/result-places";
 import { depth } from "@/lib/depth";
 import type { EventPageData } from "@/lib/event-page";
+import { ArcadeRail } from "./ArcadeRail";
 import { EventNiche } from "./EventWorld";
+import { PrizeTeaser } from "./PrizeTeaser";
 import { JumpButton, WorldButton } from "./PageActions";
 import { initials, known, phone, postedOn, prizeOf, type PageEvent } from "@/lib/event-format";
+
+/**
+ * "10:30 AM – 12:00 PM" made short enough for one line in the date leaf: ":00" dropped and one
+ * AM/PM when both ends share it, so "10:30 AM–12 PM", "9:30–11:30 AM".
+ */
+function tightTime(time: string) {
+  const m = time.match(/^(\d{1,2}:\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}:\d{2})\s*(AM|PM)$/i);
+  if (!m) return time;
+  const t = (hm: string) => hm.replace(/:00$/, "");
+  return m[2] === m[4] ? `${t(m[1])}\u2013${t(m[3])}\u00a0${m[4]}` : `${t(m[1])}\u00a0${m[2]}\u2013${t(m[3])}\u00a0${m[4]}`;
+}
 
 /* ---- The essentials, around the stage ------------------------------------------- */
 
@@ -31,7 +44,7 @@ export function HeroChart({ event, format, entry }: { event: PageEvent; format: 
   const facts: { id: string; label: string; value: string; note?: string; icon?: ReactNode }[] = [
     { id: "when", label: "When", value: date, note: date ? time : undefined },
     { id: "where", label: "Where", value: where, icon: <PinIcon /> },
-    { id: "format", label: "Format", value: format, icon: <PeopleIcon solo={!event.isTeamEvent} /> },
+    { id: "format", label: "Format", value: format, note: event.isTeamEvent ? "members" : "(individual)", icon: <PeopleIcon solo={!event.isTeamEvent} /> },
     { id: "entry", label: "Entry", value: entry.value, note: entry.note, icon: <TicketIcon /> },
   ];
 
@@ -60,7 +73,7 @@ export function HeroChart({ event, format, entry }: { event: PageEvent; format: 
               </span>
               {/* "11:00 AM –" over "3:00 PM": the dash stays with the start time when it wraps. */}
               <span className="ev-leaf-time" data-tba={known(event.time) ? undefined : ""}>
-                {time.replace(/\s+[–-]\s+/, " – ")}
+                {known(event.time) ? tightTime(event.time) : time}
               </span>
             </dd>
           )}
@@ -69,9 +82,7 @@ export function HeroChart({ event, format, entry }: { event: PageEvent; format: 
       <div className="ev-chart-prize" style={{ "--n": facts.length } as CSSProperties}>
         <img src={ASSETS.cloudinary.minisun} alt="" aria-hidden draggable={false} className="ev-chart-sun" />
         <dt className="ev-chart-label">Prize pool</dt>
-        <dd className="ev-chart-prize-value" data-tba={prize ? undefined : ""}>
-          {prize || "To be announced"}
-        </dd>
+        {prize ? <dd className="ev-chart-prize-value">{prize}</dd> : <PrizeTeaser />}
       </div>
     </dl>
   );
@@ -263,7 +274,7 @@ export function MoreFromWorld({
         <img src={ASSETS.cloudinary.divider} alt="" aria-hidden draggable={false} className="pointer-events-none -my-5 w-64 max-w-none select-none" />
       </div>
       {/* An arcade of small stages, one per event; swipeable on phones. */}
-      <ul className="ev-arcade" role="list">
+      <ArcadeRail count={siblings.length}>
         {siblings.map((s, i) => (
           <li key={s.slug} style={{ "--i": i } as CSSProperties}>
             <TransitionLink href={`/events/${s.slug}`} className="group flex flex-col items-center text-center">
@@ -273,7 +284,7 @@ export function MoreFromWorld({
             </TransitionLink>
           </li>
         ))}
-      </ul>
+      </ArcadeRail>
       <div className="mt-10 flex justify-center">
         <WorldButton category={category.id} event={slug}>
           Explore {category.name}
@@ -319,7 +330,7 @@ const CLOSING: Record<Standing, [string, string]> = {
 
 /**
  * How the page ends, as the landing does: the eclipse setting behind the hills
- * and the road, the veena and the mudra hand in front, one closing line and
+ * and the road, one closing line and
  * the way in once more for whoever read all the way down.
  */
 export function Closing({ standing, loginHref }: { standing: Standing; loginHref: string }) {
@@ -342,8 +353,6 @@ export function Closing({ standing, loginHref }: { standing: Standing; loginHref
           <img className="ev-closing-disc" src={ASSETS.cloudinary.blacksun2} alt="" loading="lazy" draggable={false} />
         </div>
         <img className="ev-closing-hills" src={ASSETS.cloudinary.bottom} alt="" loading="lazy" draggable={false} style={depth(6, 1.04)} />
-        <img className="ev-closing-veena" src={ASSETS.cloudinary.veena} alt="" loading="lazy" draggable={false} style={depth(-12)} />
-        <img className="ev-closing-hand" src={ASSETS.cloudinary.hand} alt="" loading="lazy" draggable={false} style={depth(-16)} />
       </div>
     </section>
   );
