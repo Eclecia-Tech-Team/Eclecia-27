@@ -213,6 +213,41 @@ a:focus-visible .sch-name { color: var(--sch-bright); }
 }
 .sch-strip-arrow:hover { border-color: var(--sch-bright); }
 
+/* Phones: the day's "7 venues ⌄" opens a sheet that rises from the bottom of the screen. */
+.sch-venue-pick {
+  display: inline-flex; align-items: center; gap: 7px; padding: 6px 0;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: #e6c06a;
+  border-bottom: 1px dashed rgba(217, 164, 65, 0.45);
+}
+.sch-venue-pick[data-on] { color: #f0c96d; border-bottom-style: solid; }
+.sch-venue-pick svg { width: 9px; height: 6px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sch-sheet { position: fixed; inset: 0; z-index: 200; text-transform: none; letter-spacing: normal; visibility: hidden; transition: visibility 0s 0.4s; }
+.sch-sheet[data-open] { visibility: visible; transition-delay: 0s; }
+.sch-sheet-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); opacity: 0; transition: opacity 0.35s; }
+.sch-sheet[data-open] .sch-sheet-scrim { opacity: 1; }
+.sch-sheet-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 78dvh; overflow-y: auto;
+  padding: 26px 22px calc(18px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(217, 164, 65, 0.45);
+  background: radial-gradient(120% 60% at 50% 0%, rgba(217, 164, 65, 0.1), transparent 60%), #07080a;
+  box-shadow: 0 -30px 60px -20px rgba(0, 0, 0, 0.9);
+  transform: translateY(100%); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sch-sheet[data-open] .sch-sheet-panel { transform: none; }
+.sch-sheet-kicker { text-align: center; font-family: var(--font-taiganja), Georgia, serif; font-size: 9.5px; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(240, 201, 109, 0.7); }
+.sch-sheet-title { margin-top: 6px; text-align: center; font-family: var(--font-cormorant), Georgia, serif; font-size: 26px; font-style: italic; font-weight: 600; color: #f4d696; }
+.sch-sheet-list { margin-top: 16px; }
+.sch-sheet-list li + li { border-top: 1px solid rgba(217, 164, 65, 0.14); }
+.sch-sheet-item {
+  display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 14px; padding: 15px 4px;
+  font-family: var(--font-cormorant), Georgia, serif; font-size: 19px; font-weight: 600; color: rgba(236, 228, 210, 0.82); text-align: left;
+  transition: color 0.2s;
+}
+.sch-sheet-item[data-on] { color: #f0c96d; }
+.sch-sheet-count { font-family: var(--font-cormorant), Georgia, serif; font-size: 16px; font-style: italic; color: rgba(236, 228, 210, 0.45); }
+.sch-sheet-item[data-on] .sch-sheet-count { color: #f0c96d; }
+@media (min-width: 768px) { .sch-sheet { display: none; } }
+
 /* By venue: one row per venue, time runs across. --hw is one hour. */
 .sch-grid { --hw: 84px; --label: 104px; }
 @media (min-width: 768px) {

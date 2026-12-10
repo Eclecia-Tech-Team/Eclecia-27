@@ -15,7 +15,7 @@ import type { ScheduleData, ScheduleDay, ScheduleEvent } from "@/lib/schedule";
 import { ART, Diamond, Dial, Divider, Eclipse, LiveTag, Medallion, statusOf, type FestNow, FestDates } from "./bits";
 import { LivePanel, NowBar } from "./LivePanel";
 import { Lineup, Unscheduled } from "./Lineup";
-import { Timeline, VenueStrip, type VenueChip } from "./Timeline";
+import { Timeline, VenueSheet, VenueStrip, type VenueChip } from "./Timeline";
 import { VenueGrid } from "./VenueGrid";
 import "@/styles/schedule.css";
 
@@ -147,15 +147,29 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                     <h2 className="font-display text-[28px] font-medium italic leading-tight md:text-[38px]">
                       {day.weekday}, {day.day} January
                     </h2>
-                    <p className="flex items-center gap-2.5 font-taiganja text-[9.5px] uppercase tracking-[0.24em] text-[#c4bba7] md:text-[11px] md:tracking-[0.26em]">
+                    <div className="sch-daycount flex items-center gap-3 font-taiganja text-[9.5px] uppercase tracking-[0.24em] text-[#c4bba7] md:text-[11px] md:tracking-[0.26em]">
                       {day.timed.length + day.untimed.length} events
                       {dayVenues > 0 && (
                         <>
-                          <Diamond />
-                          {dayVenues} {dayVenues === 1 ? "venue" : "venues"}
+                          <span aria-hidden className="h-3 w-px bg-gold/40" />
+                          {/* Phones pick a venue from here; wider screens use the strip below. */}
+                          {view === "timeline" && chips.length > 1 ? (
+                            <>
+                              <span className="md:hidden">
+                                <VenueSheet chips={chips} total={day.timed.length} value={venue} onChange={setVenue} />
+                              </span>
+                              <span className="hidden md:inline">
+                                {dayVenues} {dayVenues === 1 ? "venue" : "venues"}
+                              </span>
+                            </>
+                          ) : (
+                            <span>
+                              {dayVenues} {dayVenues === 1 ? "venue" : "venues"}
+                            </span>
+                          )}
                         </>
                       )}
-                    </p>
+                    </div>
                   </div>
 
                   <div key={view} className="sch-swap">

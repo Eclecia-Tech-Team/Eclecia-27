@@ -1,7 +1,8 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { TransitionLink } from "@/components/common/TransitionLink";
 import { ASSETS } from "@/constants/assets";
 import { clockLabel, durationLabel } from "@/constants/schedule";
@@ -51,7 +52,7 @@ export function VenueStrip({
   const all: VenueChip = { key: "", name: "All venues", count: total, live: false };
 
   return (
-    <div className="relative mt-5 border-y border-gold/25 bg-[rgba(4,12,16,0.65)]">
+    <div className="relative mt-5 hidden border-y border-gold/25 bg-[rgba(4,12,16,0.65)] md:block">
       <div ref={ref} onScroll={measure} role="group" aria-label="Filter by venue" className="sch-strip flex overflow-x-auto whitespace-nowrap px-1.5">
         {[all, ...chips].map((c) => {
           const on = c.key === value;
@@ -90,6 +91,116 @@ export function VenueStrip({
         </>
       )}
     </div>
+  );
+}
+
+/** For useSyncExternalStore: nothing to subscribe to, only server vs client. */
+const noSubscribe = () => () => {};
+
+/**
+ * Phones: the venue filter lives in the day's count line ("12 events | 7 venues ⌄", or the chosen
+ * venue's name); tapping it raises a sheet from the bottom of the screen listing the venues.
+ */
+export function VenueSheet({
+  chips,
+  total,
+  value,
+  onChange,
+}: {
+  chips: VenueChip[];
+  total: number;
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // The sheet goes to <body> once on the client; the server never renders it, so hydration matches.
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const all: VenueChip = {
+    key: "",
+    name: "All venues",
+    count: total,
+    live: false,
+  };
+  const list = [all, ...chips];
+  const current = chips.find((c) => c.key === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", esc);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", esc);
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="sch-venue-pick"
+        data-on={current ? "" : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        {current ? current.name : `${chips.length} venues`}
+        <svg aria-hidden viewBox="0 0 12 8">
+          <path d="M1 1.5 6 6.5l5-5" />
+        </svg>
+      </button>
+      {/* At the page's root: inside the day panel its animations would trap a fixed sheet. */}
+      {mounted &&
+        createPortal(
+          <div
+            className="sch-sheet"
+            data-open={open ? "" : undefined}
+            aria-hidden={!open}
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Close"
+              className="sch-sheet-scrim"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Choose a venue"
+              className="sch-sheet-panel"
+            >
+              <p className="sch-sheet-kicker">Filter the day</p>
+              <p className="sch-sheet-title">Choose a venue</p>
+              <ul className="sch-sheet-list">
+                {list.map((c) => (
+                  <li key={c.key}>
+                    <button
+                      type="button"
+                      tabIndex={open ? 0 : -1}
+                      className="sch-sheet-item"
+                      data-on={c.key === value ? "" : undefined}
+                      onClick={() => {
+                        onChange(c.key);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {c.live && <LiveDot />}
+                        <span className="truncate">{c.name}</span>
+                      </span>
+                      <span className="sch-sheet-count">{c.count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -157,7 +268,12 @@ function Row({ day, e, now, live, venue }: { day: ScheduleDay; e: ScheduleEvent;
   return (
     <li className={`relative flex items-start py-1.5 ${state === "past" ? "opacity-60" : ""}`}>
       <div className="w-[50px] shrink-0 pt-3 text-right md:w-[96px] md:pt-4">
-        <Clock minutes={e.start!} className={`text-[22px] leading-none md:text-[30px] ${state === "now" ? "text-[#f0c96d]" : "text-parchment"}`} />
+        {/* Phones: AM / PM under the time, so it never runs into the rail's diamond. */}
+        <Clock
+          minutes={e.start!}
+          className={`text-[22px] leading-none md:text-[30px] ${state === "now" ? "text-[#f0c96d]" : "text-parchment"}`}
+          apClass="max-md:mt-1.5 max-md:ml-0 max-md:block max-md:text-[9px]"
+        />
         {e.end !== null && <div className="mt-1.5 hidden font-mono text-[11px] text-parchment/55 md:block">to {clockLabel(e.end)}</div>}
       </div>
       <div className="flex w-6 shrink-0 justify-center pt-[18px] md:w-11 md:pt-[26px]">
