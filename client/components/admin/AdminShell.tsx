@@ -1,7 +1,8 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { CalendarDays, ClipboardList, ExternalLink, Handshake, History, IndianRupee, LayoutDashboard, LogOut, Mail, Megaphone, PanelLeftClose, PanelLeftOpen, ScanLine, Settings, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { can, canManageAdmins, canSeeOverview, ROLE_INFO, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
 import { adminLogout } from "@/lib/admin/actions/auth";
@@ -11,45 +12,66 @@ import { StatusBar } from "./StatusBar";
 import { Toaster } from "./ui";
 
 type Gate = AdminArea | "admins" | "overview";
-export type NavItem = { href: string; label: string; gate: Gate; count?: "payments" | "ambassadors" };
+export type NavItem = { href: string; label: string; gate: Gate; icon: LucideIcon; count?: "payments" | "ambassadors" };
 
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: "", items: [{ href: "/admin", label: "Overview", gate: "overview" }] },
+  { label: "", items: [{ href: "/admin", icon: LayoutDashboard, label: "Overview", gate: "overview" }] },
   {
     label: "The fest",
     items: [
-      { href: "/admin/events", label: "Events", gate: "events" },
-      { href: "/admin/notices", label: "Notices", gate: "notices" },
-      { href: "/admin/results", label: "Results", gate: "results" },
+      { href: "/admin/events", icon: CalendarDays, label: "Events", gate: "events" },
+      { href: "/admin/notices", icon: Megaphone, label: "Notices", gate: "notices" },
+      { href: "/admin/results", icon: Trophy, label: "Results", gate: "results" },
     ],
   },
   {
     label: "People",
     items: [
-      { href: "/admin/registrations", label: "Registrations", gate: "registrations" },
-      { href: "/admin/payments", label: "Payments", gate: "payments", count: "payments" },
-      { href: "/admin/participants", label: "Participants", gate: "participants" },
-      { href: "/admin/ambassadors", label: "Ambassadors", gate: "ambassadors", count: "ambassadors" },
+      { href: "/admin/registrations", icon: ClipboardList, label: "Registrations", gate: "registrations" },
+      { href: "/admin/payments", icon: IndianRupee, label: "Payments", gate: "payments", count: "payments" },
+      { href: "/admin/participants", icon: Users, label: "Participants", gate: "participants" },
+      { href: "/admin/ambassadors", icon: Handshake, label: "Ambassadors", gate: "ambassadors", count: "ambassadors" },
     ],
   },
   {
     label: "On the day",
     items: [
-      { href: "/admin/checkin", label: "Check-in", gate: "checkin" },
-      { href: "/admin/mail", label: "Mail", gate: "mail" },
+      { href: "/admin/checkin", icon: ScanLine, label: "Check-in", gate: "checkin" },
+      { href: "/admin/mail", icon: Mail, label: "Mail", gate: "mail" },
     ],
   },
   {
     label: "House",
     items: [
-      { href: "/admin/team", label: "Admins", gate: "admins" },
-      { href: "/admin/activity", label: "Activity", gate: "admins" },
-      { href: "/admin/settings", label: "Settings", gate: "admins" },
+      { href: "/admin/team", icon: ShieldCheck, label: "Admins", gate: "admins" },
+      { href: "/admin/activity", icon: History, label: "Activity", gate: "admins" },
+      { href: "/admin/settings", icon: Settings, label: "Settings", gate: "admins" },
     ],
   },
 ];
 
 export const allowed = (admin: AdminIdentity, gate: Gate) => (gate === "overview" ? canSeeOverview(admin) : gate === "admins" ? canManageAdmins(admin) : can(admin, gate));
+
+// Whether the sidebar is folded down to icons. Kept in the browser, per device.
+const SIDE_KEY = "ecl-side-collapsed";
+const sideSubs = new Set<() => void>();
+const sideSubscribe = (cb: () => void) => {
+  sideSubs.add(cb);
+  return () => void sideSubs.delete(cb);
+};
+const sideRead = () => {
+  try {
+    return localStorage.getItem(SIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+function setSide(collapsed: boolean) {
+  try {
+    localStorage.setItem(SIDE_KEY, collapsed ? "1" : "0");
+  } catch {}
+  sideSubs.forEach((cb) => cb());
+}
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -59,6 +81,7 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [install, setInstall] = useState<InstallEvent | null>(null);
+  const collapsed = useSyncExternalStore(sideSubscribe, sideRead, () => false);
 
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => allowed(admin, n.gate)) })).filter((g) => g.items.length);
   const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
@@ -91,9 +114,10 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
         <div key={g.label || i} className={i ? "mt-6" : ""}>
           {g.label && <div className="adm-label px-5 pb-2 !text-parchment/30">{g.label}</div>}
           {g.items.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+            <Link key={n.href} href={n.href} title={n.label} aria-current={active(n.href) ? "page" : undefined} onClick={() => setMenuOpen(false)}>
               <span>
-                {n.label}
+                <n.icon aria-hidden className="adm-nav-icon" strokeWidth={1.6} />
+                <span className="adm-fold">{n.label}</span>
                 <Loading />
               </span>
               {n.count && counts[n.count] > 0 && (
@@ -112,29 +136,31 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
     <button
       type="button"
       onClick={() => setPaletteOpen(true)}
-      className="flex h-9 w-full items-center gap-2.5 rounded-[3px] border border-[var(--a-line-2)] bg-black/30 px-3 text-[13px] text-parchment/45 transition-colors hover:border-[rgba(236,228,210,0.3)] hover:text-parchment/75"
+      title="Search (⌘K)"
+      className="adm-side-search flex h-9 w-full items-center gap-2.5 rounded-[10px] border border-[var(--a-line-2)] bg-black/30 px-3 text-[13px] text-parchment/45 transition-colors hover:border-[rgba(236,228,210,0.3)] hover:text-parchment/75"
     >
       <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.4}>
         <circle cx="7" cy="7" r="4.5" />
         <path d="M10.5 10.5L14 14" strokeLinecap="round" />
       </svg>
-      Search
-      <span className="adm-kbd ml-auto">⌘K</span>
+      <span className="adm-fold">Search</span>
+      <span className="adm-kbd adm-fold ml-auto">⌘K</span>
     </button>
   );
 
   const account = (
-    <div className="border-t border-[var(--a-line)] px-5 py-4">
-      <div className="truncate text-[13px] text-parchment/85" title={admin.email}>
+    <div className="adm-account border-t border-[var(--a-line)] px-5 py-4">
+      <div className="adm-fold truncate text-[13px] text-parchment/85" title={admin.email}>
         {admin.email}
       </div>
-      <div className="adm-label mt-1 !text-[rgba(217,164,65,0.75)]">{roleLabel}</div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-        <a href="/" target="_blank" rel="noreferrer" className="adm-link">
-          View site ↗
+      <div className="adm-label adm-fold mt-1 !text-[rgba(217,164,65,0.75)]">{roleLabel}</div>
+      <div className="adm-account-links mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+        <a href="/" target="_blank" rel="noreferrer" className="adm-link" title="View site">
+          <ExternalLink aria-hidden className="adm-nav-icon" strokeWidth={1.6} />
+          <span className="adm-fold">View site</span>
         </a>
         {install && (
-          <button type="button" className="adm-link" onClick={() => void install.prompt().then(() => setInstall(null))}>
+          <button type="button" className="adm-link adm-fold" onClick={() => void install.prompt().then(() => setInstall(null))}>
             Install app
           </button>
         )}
@@ -145,8 +171,9 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
             router.refresh();
           }}
         >
-          <button type="submit" className="adm-link">
-            Sign out
+          <button type="submit" className="adm-link" title="Sign out">
+            <LogOut aria-hidden className="adm-nav-icon" strokeWidth={1.6} />
+            <span className="adm-fold">Sign out</span>
           </button>
         </form>
       </div>
@@ -154,18 +181,24 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
   );
 
   const brand = (
-    <Link href="/admin" className="block">
-      <div className="font-taiganja text-[17px] tracking-[0.16em] text-gold">
+    <Link href="/admin" className="block" title="Eclecia ’27 control room">
+      <div className="adm-brand-mini font-taiganja text-[20px] text-gold">E</div>
+      <div className="adm-fold font-taiganja text-[17px] tracking-[0.16em] text-gold">
         ECLECIA<span className="ml-1.5 font-display text-[20px] font-semibold italic tracking-normal">’27</span>
       </div>
-      <div className="adm-label mt-1">Control room</div>
+      <div className="adm-label adm-fold mt-1">Control room</div>
     </Link>
   );
 
   return (
-    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[236px_minmax(0,1fr)]">
-      <aside className="adm-side sticky top-0 hidden h-dvh flex-col lg:flex">
-        <div className="px-5 pb-5 pt-6">{brand}</div>
+    <div className="adm-shell" data-collapsed={collapsed ? "" : undefined}>
+      <aside className="adm-side sticky top-0 hidden h-dvh flex-col lg:flex" data-collapsed={collapsed ? "" : undefined}>
+        <div className="adm-side-top flex items-start justify-between gap-2 px-5 pb-5 pt-6">
+          {brand}
+          <button type="button" className="adm-side-toggle" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setSide(!collapsed)}>
+            {collapsed ? <PanelLeftOpen aria-hidden strokeWidth={1.6} /> : <PanelLeftClose aria-hidden strokeWidth={1.6} />}
+          </button>
+        </div>
         <div className="px-4 pb-5">{searchButton}</div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">{nav}</div>
         {account}

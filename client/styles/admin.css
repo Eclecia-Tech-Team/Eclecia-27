@@ -726,3 +726,120 @@ select.adm-input option { background: #111216; }
 
 /* Overlays */
 .adm-drawer { background: linear-gradient(180deg, #0e0f13, #0a0b0d); }
+
+/* ============================================================================
+   Soft pass. No sharp corners anywhere: boards stop sharing hairlines and
+   become separate rounded plates with air between them, controls and overlays
+   follow one radius scale. Layout and content are untouched.
+   ============================================================================ */
+.adm { --r-xl: 20px; --r-lg: 16px; --r-md: 11px; --r-sm: 8px; --r-xs: 5px; --edge: rgba(236, 228, 210, 0.1); }
+
+/* ---- Plates ---- */
+.adm-board { gap: 12px; background: none; border: 0; box-shadow: none; margin-bottom: 16px; }
+.adm-board > * { border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: clip; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 20px 44px -30px rgba(0, 0, 0, 0.95); }
+.adm-board > .adm-readings, .adm-readings[data-fit] { gap: 12px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.adm-readings > * { outline: 0; border: 1px solid var(--edge); border-radius: var(--r-lg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 20px 44px -30px rgba(0, 0, 0, 0.95); }
+.adm-readings > :not(.adm-reading) { background: linear-gradient(180deg, #0e0f13 0%, #0b0c0f 100%); }
+.adm-reading[data-tone="gold"] { border-color: rgba(217, 164, 65, 0.32); background: linear-gradient(180deg, #14120c 0%, #0c0c0d 100%); }
+.adm-reading[data-tone="gold"]::before { content: none; }
+.adm-cell-head { padding: 11px 16px 10px; }
+.adm-cell-body { padding: 14px 16px 16px; }
+.adm-panel, .adm-panel-foil { border-radius: var(--r-lg); }
+.adm-panel:has(> table), .adm-panel:has(> div > table), .adm-panel:has(> .adm-feed) { overflow: clip; }
+.adm-panel > :first-child { border-top-left-radius: var(--r-lg); border-top-right-radius: var(--r-lg); }
+.adm-panel > :last-child { border-bottom-left-radius: var(--r-lg); border-bottom-right-radius: var(--r-lg); }
+.adm-feed > li { padding-left: 16px; padding-right: 16px; }
+
+/* ---- Controls ---- */
+.adm-btn { height: 36px; padding: 0 15px; border-radius: var(--r-md); }
+.adm-btn[data-size="sm"] { height: 30px; padding: 0 12px; border-radius: 9px; }
+.adm-btn[data-size="icon"] { border-radius: 50%; }
+.adm-input { border-radius: var(--r-md); }
+.adm-input[data-size="sm"] { border-radius: 9px; }
+.adm-check { border-radius: 6px; }
+.adm-seg { border-radius: var(--r-md); padding: 3px; }
+.adm-seg > button { border-radius: 8px; }
+.adm-tag { border-radius: 999px; padding: 2px 9px; }
+.adm-kbd { border-radius: 6px; }
+.adm-nav a { border-radius: var(--r-md); }
+.adm-nav a[aria-current="page"]::before { content: none; }
+.adm-nav-count { border-radius: 999px; }
+.adm-nav-wait, .adm-nav-wait::after { border-radius: 999px; }
+
+/* Search and filter bar */
+.adm-fbar-box { border-radius: 13px; }
+.adm-fbar-toggle { border-radius: 0 12px 12px 0; }
+.adm-facet { border-radius: 999px; height: 26px; }
+.adm-facet-kind { padding-left: 10px; }
+.adm-facet > button { padding-right: 9px; }
+.adm-fbar-pop, .adm-fpanel { border-radius: var(--r-lg); overflow: clip; }
+.adm-fbar-pop { padding: 6px; }
+.adm-fbar-pop li, .adm-fpanel button[role="menuitemcheckbox"] { border-radius: var(--r-sm); }
+.adm-table tr.adm-group .adm-num { border-radius: 999px; }
+
+/* ---- Marks and bars ---- */
+.adm-rank > u, .adm-rank > u > s, .adm-meter, .adm-meter > span, .adm-matrix .adm-bar > u, .adm-matrix .adm-bar > u > s { border-radius: 999px; }
+.adm-rank > u, .adm-meter, .adm-matrix .adm-bar > u { overflow: hidden; }
+.adm-rank > u { height: 5px; }
+.adm-meter { height: 5px; }
+.adm-matrix .adm-bar > u { height: 5px; }
+.adm-split { height: 12px; gap: 3px; border-radius: 0; }
+.adm-split > i { border-radius: 999px; }
+.adm-legend > li > i, .adm-orbit-key > li > i { border-radius: 50%; }
+.adm-spark { gap: 2px; }
+.adm-spark > i { border-radius: 2px 2px 0 0; }
+.adm-heat { gap: 3px; }
+.adm-heat > i { border-radius: 4px; }
+.adm-chart path { stroke-linecap: round; }
+
+/* ---- Status strip: a floating pill row instead of a ruled bar ---- */
+.adm-sbar { gap: 0; border: 1px solid var(--edge); border-radius: var(--r-lg); margin: 10px 16px 0; background: rgba(10, 11, 14, 0.88); box-shadow: 0 16px 40px -24px rgba(0, 0, 0, 0.95); }
+@media (min-width: 640px) { .adm-sbar { margin: 12px 24px 0; } }
+@media (min-width: 1024px) { .adm-sbar { top: 10px; margin: 12px 32px 0; backdrop-filter: blur(14px); } }
+.adm-sbar-cell { border-right-color: rgba(236, 228, 210, 0.06); }
+.adm-sbar-sweep { left: 16px; width: calc(100% - 32px); border-radius: 999px; }
+
+/* ---- Overlays ---- */
+.adm-modal { border-radius: var(--r-xl); overflow: clip; }
+.adm-drawer { top: 10px; right: 10px; bottom: 10px; width: min(560px, calc(100vw - 20px)); border: 1px solid var(--a-line-2); border-radius: var(--r-xl); overflow: clip; box-shadow: -30px 20px 80px -30px rgba(0, 0, 0, 0.95); }
+.adm-toast { border-radius: 14px; }
+.adm-bulk { border-radius: 18px; padding: 8px 10px 8px 18px; }
+.adm-chord { border-radius: 14px; }
+
+/* Thumb of the scrollbars is already round; the switch and avatars too. */
+
+/* ---- Sidebar: icons, and a fold down to icons only (desktop) ---- */
+@media (min-width: 1024px) {
+  .adm-shell { display: grid; min-height: 100dvh; grid-template-columns: 236px minmax(0, 1fr); transition: grid-template-columns 0.24s var(--ease-drawer); }
+  .adm-shell[data-collapsed] { grid-template-columns: 68px minmax(0, 1fr); }
+}
+.adm-nav-icon { width: 16px; height: 16px; flex: none; opacity: 0.75; }
+.adm-nav a { justify-content: flex-start; }
+.adm-nav a > span:first-child { display: inline-flex; min-width: 0; flex: 1; align-items: center; gap: 11px; }
+.adm-nav a[aria-current="page"] .adm-nav-icon { opacity: 1; }
+.adm-brand-mini { display: none; }
+.adm-side-toggle { display: flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border-radius: 9px; color: rgba(236, 228, 210, 0.45); transition: color 0.15s, background-color 0.15s, transform 0.14s var(--ease-out); }
+.adm-side-toggle:hover { color: var(--a-text); background: rgba(236, 228, 210, 0.06); }
+.adm-side-toggle:active { transform: scale(0.94); }
+.adm-side-toggle > svg { width: 16px; height: 16px; }
+.adm-account-links .adm-link { display: inline-flex; align-items: center; gap: 7px; }
+.adm-account-links .adm-nav-icon { width: 14px; height: 14px; }
+
+.adm-side[data-collapsed] .adm-fold { display: none; }
+.adm-side[data-collapsed] .adm-brand-mini { display: block; }
+.adm-side[data-collapsed] .adm-side-top { flex-direction: column; align-items: center; gap: 12px; padding: 20px 0 14px; }
+.adm-side[data-collapsed] > div:nth-child(2) { padding: 0 14px 14px; }
+.adm-side[data-collapsed] .adm-side-search { justify-content: center; padding: 0; }
+.adm-side[data-collapsed] .adm-nav > div { margin-top: 0; }
+.adm-side[data-collapsed] .adm-nav > div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--a-line); }
+.adm-side[data-collapsed] .adm-nav .adm-label { display: none; }
+.adm-side[data-collapsed] .adm-nav a { margin: 2px 12px; padding: 0; height: 38px; justify-content: center; }
+.adm-side[data-collapsed] .adm-nav a > span:first-child { flex: none; gap: 0; }
+.adm-side[data-collapsed] .adm-nav-icon { width: 18px; height: 18px; }
+.adm-side[data-collapsed] .adm-nav-wait { position: absolute; left: 50%; bottom: 4px; margin-left: -7px; }
+.adm-side[data-collapsed] .adm-nav-count { position: absolute; top: 3px; right: 3px; min-width: 15px; padding: 0 4px; font-size: 9px; line-height: 15px; text-align: center; background: var(--a-gold); color: #120e07; }
+.adm-side[data-collapsed] .adm-account { padding: 12px 0; }
+.adm-side[data-collapsed] .adm-account-links { margin-top: 0; flex-direction: column; gap: 4px; }
+.adm-side[data-collapsed] .adm-account-links .adm-link { width: 38px; height: 34px; justify-content: center; border-radius: var(--r-md); }
+.adm-side[data-collapsed] .adm-account-links .adm-link:hover { background: rgba(236, 228, 210, 0.05); }
+.adm-side[data-collapsed] .adm-account-links .adm-nav-icon { width: 16px; height: 16px; }
