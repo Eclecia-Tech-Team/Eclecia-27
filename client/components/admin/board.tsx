@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Ticker } from "./ticker";
 
 /**
  * The pieces every admin screen's summary is built from. No hooks, so server
@@ -29,7 +30,7 @@ export function Reading({ label, value, note, tone, spark }: { label: string; va
   return (
     <div className="adm-reading" data-tone={tone}>
       <span>{label}</span>
-      <b>{value}</b>
+      <b>{typeof value === "string" ? <Ticker text={value} id={label} /> : value}</b>
       <small>
         {note}
         {spark && (
@@ -44,9 +45,9 @@ export function Reading({ label, value, note, tone, spark }: { label: string; va
   );
 }
 
-export function Cell({ span, title, meta, link, pad = true, children }: { span?: number; title: string; meta?: ReactNode; link?: { href: string; label: string }; pad?: boolean; children: ReactNode }) {
+export function Cell({ span, rows, title, meta, link, pad = true, children }: { span?: number; rows?: number; title: string; meta?: ReactNode; link?: { href: string; label: string }; pad?: boolean; children: ReactNode }) {
   return (
-    <section data-span={span}>
+    <section data-span={span} data-rows={rows}>
       <div className="adm-cell-head">
         <h2>{title}</h2>
         {link ? <Link href={link.href}>{link.label} →</Link> : meta ? <span>{meta}</span> : null}

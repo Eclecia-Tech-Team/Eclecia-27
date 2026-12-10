@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { can, canManageAdmins, canSeeOverview, ROLE_INFO, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
@@ -92,7 +92,10 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
           {g.label && <div className="adm-label px-5 pb-2 !text-parchment/30">{g.label}</div>}
           {g.items.map((n) => (
             <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} onClick={() => setMenuOpen(false)}>
-              {n.label}
+              <span>
+                {n.label}
+                <Loading />
+              </span>
               {n.count && counts[n.count] > 0 && (
                 <span className="adm-nav-count" title={`${counts[n.count]} waiting`}>
                   {counts[n.count]}
@@ -200,4 +203,10 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
       <Toaster />
     </div>
   );
+}
+
+/** A small moving mark beside a nav link while its screen is on the way. */
+function Loading() {
+  const { pending } = useLinkStatus();
+  return pending ? <i className="adm-nav-wait" aria-label="Loading" /> : null;
 }

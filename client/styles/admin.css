@@ -375,7 +375,7 @@ select.adm-input option { background: #111216; }
 .adm *::-webkit-scrollbar-thumb:hover { background: rgba(236, 228, 210, 0.22); background-clip: padding-box; border: 2px solid transparent; }
 
 @media (prefers-reduced-motion: reduce) {
-  .adm *, .adm *::before, .adm *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .adm *, .adm *::before, .adm *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 /* Mail preview: the site reset strips list markers that real mail clients show. */
@@ -611,3 +611,118 @@ select.adm-input option { background: #111216; }
 .adm-spark { flex: none; }
 .adm-reading > small { flex-wrap: wrap; }
 .adm-readings .adm-badge { white-space: normal; text-align: left; }
+
+
+/* ============================================================================
+   Instrument pass. One set of curves, and motion only where it says something:
+   a press was felt, a screen is loading, a figure changed, the next refresh
+   is this far away. Nothing moves for decoration.
+   ============================================================================ */
+.adm {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* ---- Things you press ---- */
+.adm-btn { position: relative; overflow: hidden; transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s, transform 0.14s var(--ease-out); }
+.adm-btn:active:not(:disabled) { transform: scale(0.97); }
+.adm-seg > button, .adm-facet > button, .adm-fbar-btn { transition: background-color 0.15s, color 0.15s, transform 0.14s var(--ease-out); }
+.adm-seg > button:active { transform: scale(0.96); }
+.adm-switch::after { transition: transform 0.22s var(--ease-drawer), background-color 0.15s; }
+.adm-switch:active:not(:disabled)::after { transform: scaleX(1.18); }
+.adm-switch[aria-checked="true"]:active:not(:disabled)::after { transform: translateX(13px) scaleX(1.18); }
+
+/* ---- Sidebar ---- */
+.adm-nav a > span:first-child { display: inline-flex; align-items: center; gap: 8px; transition: transform 0.2s var(--ease-out); }
+.adm-nav-wait { width: 14px; height: 2px; overflow: hidden; background: rgba(236, 228, 210, 0.12); opacity: 0; animation: adm-fade-in 0.2s 0.12s forwards; }
+.adm-nav-wait::after { content: ""; display: block; width: 50%; height: 100%; background: var(--a-gold-hi); animation: adm-shuttle 0.7s var(--ease-in-out) infinite alternate; }
+@keyframes adm-fade-in { to { opacity: 1; } }
+@keyframes adm-shuttle { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
+
+/* ---- Status strip: a line that fills until the next refresh, and a blink when a figure moves ---- */
+.adm-sbar { position: relative; }
+@media (min-width: 1024px) { .adm-sbar { position: sticky; } }
+.adm-sbar-sweep { position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; pointer-events: none; background: linear-gradient(90deg, rgba(217, 164, 65, 0), rgba(255, 216, 117, 0.85)); transform-origin: left; animation: adm-sweep 30s linear both; }
+@keyframes adm-sweep { from { transform: scaleX(0); } }
+/* ---- Boards ---- */
+.adm-cell-head > a { transition: color 0.15s; }
+
+/* Readings */
+.adm-reading { position: relative; transition: background-color 0.2s; }
+.adm-reading[data-tone="gold"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, rgba(255, 216, 117, 0.9), rgba(255, 216, 117, 0) 80%); }
+@media (hover: hover) and (pointer: fine) { .adm-reading:hover { background: var(--a-raise); } }
+
+/* ---- Tables ---- */
+.adm-table tbody tr:not(.adm-group) > td:first-child { box-shadow: inset 2px 0 0 transparent; transition: box-shadow 0.15s; }
+.adm-table tbody tr:not(.adm-group):hover > td:first-child { box-shadow: inset 2px 0 0 var(--a-gold); }
+.adm-table tbody tr[data-selected="true"] > td:first-child { box-shadow: inset 2px 0 0 var(--a-gold-hi); }
+.adm-feed > li { transition: background-color 0.12s; }
+.adm-feed > li:hover { background: rgba(236, 228, 210, 0.028); }
+
+/* ---- Overlays ---- */
+.adm-drawer { animation: adm-slide 0.34s var(--ease-drawer); }
+@keyframes adm-slide { from { transform: translateX(56px); opacity: 0; } }
+.adm-modal { animation: adm-pop 0.22s var(--ease-out); }
+@keyframes adm-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); } }
+/* Opened from the keyboard, many times a day: it is simply there. */
+.adm-palette { animation: none; }
+.adm-fbar-pop, .adm-fpanel { transform-origin: top left; animation: adm-unfold 0.16s var(--ease-out); }
+@keyframes adm-unfold { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.adm-toast { animation: adm-toast-in 0.3s var(--ease-out); }
+.adm-bulk { animation: adm-toast-in 0.28s var(--ease-out); }
+
+.adm-matrix td, .adm-matrix th { padding-left: 5px; padding-right: 5px; }
+.adm-matrix td:first-child, .adm-matrix th:first-child { padding-left: 14px; }
+.adm-matrix td:last-child, .adm-matrix th:last-child { padding-right: 14px; }
+
+/* ============================================================================
+   Finish. Same screens, same places: only how the surfaces, type and edges
+   are drawn.
+   ============================================================================ */
+/* Surfaces: a lit top edge, a darker floor, so panels read as plates, not flat fills. */
+.adm-board, .adm-readings[data-fit], .adm-panel { border-color: rgba(236, 228, 210, 0.13); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 24px 60px -36px rgba(0, 0, 0, 0.9); }
+.adm-board > *, .adm-reading { background: linear-gradient(180deg, #0e0f13 0%, #0b0c0f 100%); }
+.adm-cell-head { background: rgba(236, 228, 210, 0.022); padding: 9px 14px 8px; }
+.adm-cell-head h2 { font-size: 12px; letter-spacing: 0.02em; color: rgba(236, 228, 210, 0.92); }
+
+/* Figures: bigger, tighter, the gold one actually gold. */
+.adm-reading { padding: 13px 16px 12px; gap: 8px; }
+.adm-reading > span { font-size: 11.5px; letter-spacing: 0.01em; color: rgba(236, 228, 210, 0.55); }
+.adm-reading > b { font-size: 34px; letter-spacing: -0.015em; }
+.adm-reading[data-tone="gold"] > b { background: linear-gradient(180deg, #ffe39a, #d9a441); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.adm-reading > small { color: rgba(236, 228, 210, 0.46); }
+
+/* Page head: the title carries the page; one gold stroke under it instead of a grey rule. */
+.adm-title { font-size: 36px; letter-spacing: -0.015em; }
+.adm header:has(> div > .adm-title) { border-bottom-color: transparent; background: linear-gradient(90deg, rgba(217, 164, 65, 0.55), rgba(217, 164, 65, 0.1) 38%, rgba(236, 228, 210, 0.07) 38%) bottom / 100% 1px no-repeat; }
+
+/* Sidebar: quieter resting state, a clear plate for where you are. */
+.adm-side { background: linear-gradient(180deg, #08090b, #060709); }
+.adm-nav a { margin: 1px 10px; padding: 7px 12px; border-radius: 4px; color: rgba(236, 228, 210, 0.58); }
+.adm-nav a:hover { background: rgba(236, 228, 210, 0.04); }
+.adm-nav a[aria-current="page"] { background: rgba(217, 164, 65, 0.11); color: var(--a-gold-hi); box-shadow: inset 0 0 0 1px rgba(217, 164, 65, 0.22); }
+.adm-nav a[aria-current="page"]::before { left: -10px; top: 7px; bottom: 7px; }
+.adm-nav-count { padding: 0 6px; border-radius: 3px; background: rgba(230, 192, 106, 0.12); line-height: 17px; }
+
+/* Tables: a header that sits above its rows, rows that breathe a little. */
+.adm-table th { background: #101115; color: rgba(236, 228, 210, 0.5); border-bottom-color: rgba(236, 228, 210, 0.12); }
+.adm-table td { padding-top: 9px; padding-bottom: 9px; border-bottom-color: rgba(236, 228, 210, 0.055); }
+.adm-table tbody tr:hover { background: rgba(217, 164, 65, 0.035); }
+
+/* Controls: softer corners, a real edge on the primary button, a focus ring you can see. */
+.adm-btn, .adm-input, .adm-fbar-box, .adm-seg { border-radius: 5px; }
+.adm-seg > button { border-radius: 3px; }
+.adm-btn { background: rgba(236, 228, 210, 0.025); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.adm-btn[data-variant="primary"] { box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.55), 0 6px 18px -8px rgba(217, 164, 65, 0.6); }
+.adm-btn[data-variant="ghost"] { background: transparent; box-shadow: none; }
+.adm-input:focus { box-shadow: 0 0 0 3px rgba(217, 164, 65, 0.1); }
+.adm-rank > u, .adm-meter, .adm-split, .adm-split > i, .adm-rank > u > s { border-radius: 2px; }
+.adm-rank > u { height: 4px; }
+
+/* Status strip: figures a touch larger, labels quieter. */
+.adm-sbar-cell { padding: 8px 18px 9px; }
+.adm-sbar-cell > b { font-size: 13px; }
+.adm-sbar-cell > span { color: rgba(236, 228, 210, 0.36); }
+
+/* Overlays */
+.adm-drawer { background: linear-gradient(180deg, #0e0f13, #0a0b0d); }

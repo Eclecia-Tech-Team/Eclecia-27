@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Ticker } from "./ticker";
 
 /* ---------- Toasts ---------- */
 
@@ -219,7 +220,7 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   return (
     <div className="adm-reading" data-tone={tone}>
       <span>{label}</span>
-      <b>{value}</b>
+      <b>{typeof value === "string" ? <Ticker text={value} id={label} /> : value}</b>
       <small>{sub}</small>
     </div>
   );

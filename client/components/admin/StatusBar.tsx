@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getPulse } from "@/lib/admin/actions/pulse";
 import type { Pulse } from "@/lib/admin/pulse";
 
@@ -25,9 +25,17 @@ function since(iso: string, now: number) {
   return `${Math.floor(s / 86400)}d`;
 }
 
-function Cell({ k, children, tone, title }: { k: string; children: ReactNode; tone?: "gold" | "ok" | "bad"; title?: string }) {
+function Cell({ k, children, tone, title, watch }: { k: string; children: ReactNode; tone?: "gold" | "ok" | "bad"; title?: string; /** The cell lights up briefly when this number changes after a refresh. */ watch?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const prev = useRef(watch);
+  useEffect(() => {
+    if (prev.current === watch) return;
+    prev.current = watch;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    ref.current?.animate([{ backgroundColor: "rgba(255, 216, 117, 0.22)" }, { backgroundColor: "rgba(255, 216, 117, 0)" }], { duration: 1600, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  }, [watch]);
   return (
-    <div className="adm-sbar-cell" data-tone={tone} title={title}>
+    <div ref={ref} className="adm-sbar-cell" data-tone={tone} title={title}>
       <span>{k}</span>
       <b suppressHydrationWarning>{children}</b>
     </div>
@@ -87,23 +95,24 @@ export function StatusBar({ initial }: { initial: Pulse | null }) {
       <Cell k="Fest" tone="gold" title="15–17 January 2027">
         {phase || "—"}
       </Cell>
+      {pulse && <i key={pulse.at} className="adm-sbar-sweep" aria-hidden />}
       {pulse && (
         <>
-          <Cell k="Registrations" title="All registrations, and how many came in today">
+          <Cell k="Registrations" watch={pulse.regs} title="All registrations, and how many came in today">
             {pulse.regs.toLocaleString("en-IN")}
             <i>+{pulse.today} today</i>
           </Cell>
-          <Cell k="Confirmed" title="Registrations confirmed, out of all registrations">
+          <Cell k="Confirmed" watch={pulse.confirmed} title="Registrations confirmed, out of all registrations">
             {pulse.confirmed.toLocaleString("en-IN")}
             <i>{pulse.regs ? Math.round((pulse.confirmed / pulse.regs) * 100) : 0}%</i>
           </Cell>
-          <Cell k="Payments due" tone={pulse.due ? "gold" : undefined} title="Entries and teams waiting for a payment to be confirmed">
+          <Cell k="Payments due" watch={pulse.due} tone={pulse.due ? "gold" : undefined} title="Entries and teams waiting for a payment to be confirmed">
             {pulse.due.toLocaleString("en-IN")}
           </Cell>
-          <Cell k="Checked in" title="People checked in at the gate">
+          <Cell k="Checked in" watch={pulse.checkedIn} title="People checked in at the gate">
             {pulse.checkedIn.toLocaleString("en-IN")}
           </Cell>
-          <Cell k="Accounts">{pulse.accounts.toLocaleString("en-IN")}</Cell>
+          <Cell k="Accounts" watch={pulse.accounts}>{pulse.accounts.toLocaleString("en-IN")}</Cell>
           <Cell k="Last entry" title="Time since the latest registration">
             {pulse.lastReg && now ? `${since(pulse.lastReg, t)} ago` : "—"}
           </Cell>
