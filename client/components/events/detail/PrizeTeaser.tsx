@@ -36,7 +36,7 @@ export function PrizeTeaser() {
           </svg>
         </span>
       </button>
-      <span className="ev-prize-hint">{open ? "Exciting prizes, revealed soon" : "Take a peek"}</span>
+      <span className="ev-prize-hint">{open ? "Exciting prizes, revealing soon" : "Take a peek"}</span>
     </dd>
   );
 }
