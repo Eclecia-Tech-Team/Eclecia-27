@@ -286,7 +286,7 @@ export function RegistrationGuideLink({ variant = "card" }: { variant?: "card" |
   if (variant === "hero") {
     return (
       <button type="button" onClick={openRegistrationGuide}>
-        How to register
+        How to Register
       </button>
     );
   }
