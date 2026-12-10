@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { whenText } from "@/constants/schedule";
 import connect from "@/lib/mongoose";
 import Event from "@/lib/models/Events";
 import EventNotice from "@/lib/models/EventNotice";
@@ -8,6 +9,9 @@ import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
 import AdminUser from "@/lib/models/AdminUser";
 import AdminAction from "@/lib/models/AdminAction";
+import MailTemplate from "@/lib/models/MailTemplate";
+import MailLog from "@/lib/models/MailLog";
+import CampusAmbassador from "@/lib/models/CampusAmbassador";
 import type { EventInput } from "@/lib/admin/event-input";
 import type { AdminArea, AdminRole } from "@/lib/admin/access";
 
@@ -91,13 +95,22 @@ export interface EventRow {
   registrations: number;
   teams: number;
   rules: number;
+  /** Day and start time, sortable ("2027-01-16 14:30"); "" when not scheduled. */
+  when: string;
+  whenLabel: string;
+  venue: string;
+  /** Seats: teams for team events, people for solo ones. cap is null when unlimited. */
+  entries: number;
+  cap: number | null;
+  verified: number;
+  checkedIn: number;
 }
 
 export async function listEvents(): Promise<EventRow[]> {
   await connect();
   const [events, regCounts, teamCounts] = await Promise.all([
     Event.find()
-      .select("slug eventName category kind isActive isTeamEvent isPaidEvent fees rules")
+      .select("slug eventName category kind isActive isTeamEvent isPaidEvent fees rules scheduleDate startTime endTime venue teamLimit")
       .sort({ category: 1, eventName: 1 })
       .lean<
         {
@@ -111,14 +124,37 @@ export async function listEvents(): Promise<EventRow[]> {
           isPaidEvent: boolean;
           fees?: number;
           rules?: string[];
+          scheduleDate?: string | null;
+          startTime?: string | null;
+          endTime?: string | null;
+          venue?: string;
+          teamLimit?: number;
         }[]
       >(),
-    Registration.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([{ $group: { _id: "$eventId", n: { $sum: 1 } } }]),
+    Registration.aggregate<{ _id: mongoose.Types.ObjectId; n: number; verified: number; checkedIn: number; solo: number }>([
+      {
+        $group: {
+          _id: "$eventId",
+          n: { $sum: 1 },
+          verified: { $sum: { $cond: ["$verified", 1, 0] } },
+          checkedIn: { $sum: { $cond: ["$checkedIn", 1, 0] } },
+          solo: { $sum: { $cond: ["$isInTeam", 0, 1] } },
+        },
+      },
+    ]),
     Team.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([{ $group: { _id: "$eventId", n: { $sum: 1 } } }]),
   ]);
   const regs = new Map(regCounts.map((r) => [r._id.toString(), r.n]));
+  const regStat = new Map(regCounts.map((r) => [r._id.toString(), r]));
   const teams = new Map(teamCounts.map((r) => [r._id.toString(), r.n]));
   return events.map((e) => ({
+    when: e.scheduleDate ? `${e.scheduleDate} ${e.startTime ?? ""}`.trim() : "",
+    whenLabel: [whenText(e).date, whenText(e).time].filter(Boolean).join(", "),
+    venue: e.venue && e.venue !== "TBA" ? e.venue : "",
+    entries: e.isTeamEvent ? (teams.get(e._id.toString()) ?? 0) : (regStat.get(e._id.toString())?.solo ?? 0),
+    cap: e.teamLimit ?? null,
+    verified: regStat.get(e._id.toString())?.verified ?? 0,
+    checkedIn: regStat.get(e._id.toString())?.checkedIn ?? 0,
     id: e._id.toString(),
     slug: e.slug,
     name: e.eventName,
@@ -243,7 +279,13 @@ export interface RegistrationFilter {
   eventId?: string;
   status?: string;
   q?: string;
+  /** Search only this: "name" | "email" | "phone" | "college" | "regid" | "team". */
+  qin?: string;
   page?: number;
+  /** "solo" | "team" */
+  kind?: string;
+  /** An ambassador code: only registrations that came through it. */
+  ref?: string;
 }
 
 export interface RegistrationRow {
@@ -258,6 +300,10 @@ export interface RegistrationRow {
   checkedInAt: string | null;
   food: number;
   createdAt: string;
+  /** Ambassador code this registration came through, if any. */
+  referredBy: string;
+  paidEvent: boolean;
+  fee: number;
 }
 
 async function registrationQuery(f: RegistrationFilter) {
@@ -267,6 +313,10 @@ async function registrationQuery(f: RegistrationFilter) {
   if (f.status === "unverified") query.verified = false;
   if (f.status === "checked-in") query.checkedIn = true;
   if (f.status === "not-checked-in") query.checkedIn = false;
+  if (f.status === "referred") query.referredByCode = { $exists: true, $nin: [null, ""] };
+  if (f.kind === "solo") query.isInTeam = false;
+  if (f.kind === "team") query.isInTeam = true;
+  if (f.ref?.trim()) query.referredByCode = f.ref.trim().toUpperCase();
   const q = f.q?.trim();
   if (q) {
     const re = new RegExp(escapeRe(q), "i");
@@ -274,15 +324,23 @@ async function registrationQuery(f: RegistrationFilter) {
     const scope = isId(f.eventId)
       ? { _id: { $in: await Registration.distinct("participant", { eventId: oid(f.eventId) }) } }
       : {};
+    // `qin` narrows the search to one thing ("Search email for: …"); without it, everything is searched.
+    const USER_FIELDS: Record<string, string[]> = { name: ["fullName", "username"], email: ["email"], phone: ["phoneNumber"], college: ["college"] };
+    const userFields = f.qin ? (USER_FIELDS[f.qin] ?? []) : ["email", "username", "fullName", "phoneNumber"];
+    const inTeams = !f.qin || f.qin === "team";
     const [users, teams] = await Promise.all([
-      User.find({ ...scope, $or: [{ email: re }, { username: re }, { fullName: re }, { phoneNumber: re }] }).select("_id").limit(5000).lean<{ _id: mongoose.Types.ObjectId }[]>(),
-      Team.find({ ...(isId(f.eventId) ? { eventId: oid(f.eventId) } : {}), $or: [{ teamCode: re }, { teamName: re }] }).select("_id").limit(2000).lean<{ _id: mongoose.Types.ObjectId }[]>(),
+      userFields.length
+        ? User.find({ ...scope, $or: userFields.map((k) => ({ [k]: re })) }).select("_id").limit(5000).lean<{ _id: mongoose.Types.ObjectId }[]>()
+        : [],
+      inTeams
+        ? Team.find({ ...(isId(f.eventId) ? { eventId: oid(f.eventId) } : {}), $or: [{ teamCode: re }, { teamName: re }] }).select("_id").limit(2000).lean<{ _id: mongoose.Types.ObjectId }[]>()
+        : [],
     ]);
-    query.$or = [
-      { registrationCode: re },
-      { participant: { $in: users.map((u) => u._id) } },
-      { teamId: { $in: teams.map((t) => t._id) } },
-    ];
+    const any: Record<string, unknown>[] = [];
+    if (!f.qin || f.qin === "regid") any.push({ registrationCode: re });
+    if (userFields.length) any.push({ participant: { $in: users.map((u) => u._id) } });
+    if (inTeams) any.push({ teamId: { $in: teams.map((t) => t._id) } });
+    query.$or = any;
   }
   return query;
 }
@@ -290,7 +348,8 @@ async function registrationQuery(f: RegistrationFilter) {
 type PopulatedReg = {
   _id: mongoose.Types.ObjectId;
   registrationCode?: string;
-  eventId: { _id: mongoose.Types.ObjectId; eventName: string; minMembersPerTeam?: number } | null;
+  eventId: { _id: mongoose.Types.ObjectId; eventName: string; minMembersPerTeam?: number; isPaidEvent?: boolean; fees?: number } | null;
+  referredByCode?: string;
   participant: { _id: mongoose.Types.ObjectId; fullName?: string; username: string; email: string; phoneNumber?: string; college?: string; stream?: string } | null;
   teamId: { _id: mongoose.Types.ObjectId; teamName?: string; teamCode: string; paymentStatus?: string; teamLeader: mongoose.Types.ObjectId; team: mongoose.Types.ObjectId[] } | null;
   verified: boolean;
@@ -332,12 +391,15 @@ function toRow(r: PopulatedReg): RegistrationRow {
     checkedInAt: iso(r.checkedInAt),
     food: r.foodServedCount ?? 0,
     createdAt: r.createdAt.toISOString(),
+    referredBy: r.referredByCode ?? "",
+    paidEvent: Boolean(r.eventId?.isPaidEvent),
+    fee: r.eventId?.fees ?? 0,
   };
 }
 
 const populateReg = <T,>(q: T) =>
   (q as unknown as mongoose.Query<unknown, unknown>)
-    .populate("eventId", "eventName minMembersPerTeam")
+    .populate("eventId", "eventName minMembersPerTeam isPaidEvent fees")
     .populate("participant", "fullName username email phoneNumber college stream")
     .populate("teamId", "teamName teamCode paymentStatus teamLeader team");
 
@@ -349,7 +411,11 @@ export async function listRegistrations(f: RegistrationFilter) {
     Registration.countDocuments(query),
     populateReg(Registration.find(query).sort({ createdAt: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).lean<PopulatedReg[]>(),
   ]);
-  return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map(toRow) };
+  const [verified, checkedIn] = await Promise.all([
+    Registration.countDocuments({ ...query, verified: true }),
+    Registration.countDocuments({ ...query, checkedIn: true }),
+  ]);
+  return { total, verified, checkedIn, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map(toRow) };
 }
 
 /** Everything matching the filter, for CSV export. */
@@ -377,16 +443,20 @@ export interface ParticipantRow {
   createdAt: string;
 }
 
-export async function listParticipants(f: { q?: string; filter?: string; page?: number }) {
+export async function listParticipants(f: { q?: string; qin?: string; filter?: string; page?: number }) {
   await connect();
   const query: Record<string, unknown> = {};
   const q = f.q?.trim();
   if (q) {
     const re = new RegExp(escapeRe(q), "i");
-    query.$or = [{ email: re }, { username: re }, { fullName: re }, { phoneNumber: re }, { college: re }];
+    const FIELDS: Record<string, string[]> = { name: ["fullName", "username"], email: ["email"], phone: ["phoneNumber"], college: ["college"] };
+    query.$or = (FIELDS[f.qin ?? ""] ?? ["email", "username", "fullName", "phoneNumber", "college"]).map((k) => ({ [k]: re }));
   }
   if (f.filter === "complete") query.isProfileComplete = true;
   if (f.filter === "incomplete") query.isProfileComplete = { $ne: true };
+  if (f.filter === "unverified") query.verified = { $ne: true };
+  if (f.filter === "google") query.provider = "google";
+  if (f.filter === "unregistered") query._id = { $nin: await Registration.distinct("participant") };
   const page = Math.max(1, f.page ?? 1);
   const [total, users] = await Promise.all([
     User.countDocuments(query),
@@ -441,6 +511,8 @@ export async function listResults() {
       isTeamEvent: e.isTeamEvent,
       state: !r ? ("none" as const) : r.isPublished ? ("published" as const) : ("draft" as const),
       winners: r?.entries.length ?? 0,
+      headline: r?.entries[0] ? r.entries[0].teamName || (r.entries[0].names ?? []).join(", ") : "",
+      updatedAt: r ? r.updatedAt.toISOString() : null,
     };
   });
 }
@@ -468,6 +540,7 @@ export async function getResultEditor(eventId: string) {
       teamId: e.teamId?.toString() ?? null,
       names: e.names ?? [],
       note: e.note ?? "",
+      label: e.label ?? "",
     })),
     teams: teams.map((t) => ({
       id: t._id.toString(),
@@ -501,12 +574,31 @@ export type AdminRow = Awaited<ReturnType<typeof listAdmins>>[number];
 
 /* ---------- Activity ---------- */
 
-export async function listActivity(limit = 100) {
+/** The activity log, newest first. Filter by who, or search what and whom. */
+export async function listActivity(f: { q?: string; by?: string; page?: number; limit?: number } = {}) {
   await connect();
-  const rows = await AdminAction.find().sort({ createdAt: -1 }).limit(limit).lean<{ _id: mongoose.Types.ObjectId; by: string; action: string; target: string; detail: string; createdAt: Date }[]>();
-  return rows.map((r) => ({ id: r._id.toString(), by: r.by, action: r.action, target: r.target, detail: r.detail, at: r.createdAt.toISOString() }));
+  const query: Record<string, unknown> = {};
+  if (f.by?.trim()) query.by = f.by.trim().toLowerCase();
+  const q = f.q?.trim();
+  if (q) {
+    const re = new RegExp(escapeRe(q), "i");
+    query.$or = [{ action: re }, { target: re }, { detail: re }];
+  }
+  const size = f.limit ?? PAGE_SIZE;
+  const page = Math.max(1, f.page ?? 1);
+  const [total, rows, people] = await Promise.all([
+    AdminAction.countDocuments(query),
+    AdminAction.find(query).sort({ createdAt: -1 }).skip((page - 1) * size).limit(size).lean<{ _id: mongoose.Types.ObjectId; by: string; action: string; target: string; detail: string; createdAt: Date }[]>(),
+    AdminAction.distinct("by") as Promise<string[]>,
+  ]);
+  return {
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / size)),
+    people: people.sort(),
+    rows: rows.map((r) => ({ id: r._id.toString(), by: r.by, action: r.action, target: r.target, detail: r.detail, at: r.createdAt.toISOString() })),
+  };
 }
-
 /**
  * Venue names already typed on events, for the editor's suggestions while
  * there is no fixed venue list. Spellings that differ only in case or spacing
@@ -526,4 +618,50 @@ export async function venueSuggestions(): Promise<string[]> {
     if (!seen || r.n > seen.top) groups.set(key, { name: r._id, top: r.n });
   }
   return [...groups.values()].map((v) => v.name).sort((a, b) => a.localeCompare(b));
+}
+
+/* ---------- Sidebar counters ---------- */
+
+/** Things waiting on someone: shown as small counts beside the nav items. */
+export async function navCounts() {
+  await connect();
+  const paid = await Event.find({ isPaidEvent: true }).select("_id isTeamEvent").lean<{ _id: mongoose.Types.ObjectId; isTeamEvent: boolean }[]>();
+  const solo = paid.filter((e) => !e.isTeamEvent).map((e) => e._id);
+  const team = paid.filter((e) => e.isTeamEvent).map((e) => e._id);
+  const [soloDue, teamsDue, pendingAmbassadors] = await Promise.all([
+    solo.length ? Registration.countDocuments({ eventId: { $in: solo }, isInTeam: false, verified: false }) : 0,
+    team.length ? Team.countDocuments({ eventId: { $in: team }, paymentStatus: { $in: ["pending", "failed"] } }) : 0,
+    CampusAmbassador.countDocuments({ status: "pending" }),
+  ]);
+  return { payments: soloDue + teamsDue, ambassadors: pendingAmbassadors };
+}
+
+/** Headline counts for the participants screen (all accounts, not just the current page). */
+export async function participantTotals() {
+  await connect();
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+  const [total, complete, unverified, google, thisWeek, registered] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({ isProfileComplete: true }),
+    User.countDocuments({ verified: { $ne: true } }),
+    User.countDocuments({ provider: "google" }),
+    User.countDocuments({ createdAt: { $gte: weekAgo } }),
+    Registration.distinct("participant").then((ids) => ids.length),
+  ]);
+  return { total, complete, unverified, google, thisWeek, registered };
+}
+
+/* ---------- Mail desk ---------- */
+
+/** Saved templates and the last sends, for the mail desk. */
+export async function mailDesk() {
+  await connect();
+  const [templates, log] = await Promise.all([
+    MailTemplate.find().sort({ name: 1 }).lean<{ _id: mongoose.Types.ObjectId; name: string; subject: string; body: string }[]>(),
+    MailLog.find().sort({ createdAt: -1 }).limit(15).lean<{ _id: mongoose.Types.ObjectId; by: string; subject: string; audience: string; total: number; sent: number; error?: string; createdAt: Date }[]>(),
+  ]);
+  return {
+    templates: templates.map((t) => ({ id: t._id.toString(), name: t.name, subject: t.subject, body: t.body })),
+    log: log.map((l) => ({ id: l._id.toString(), by: l.by, subject: l.subject, audience: l.audience, total: l.total, sent: l.sent, error: l.error ?? "", at: l.createdAt.toISOString() })),
+  };
 }

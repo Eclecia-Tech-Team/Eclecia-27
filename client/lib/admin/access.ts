@@ -6,7 +6,7 @@
 export const ADMIN_ROLES = ["admin", "volunteer", "viewer", "custom"] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 
-export const ADMIN_AREAS = ["events", "notices", "registrations", "checkin", "participants", "mail", "results"] as const;
+export const ADMIN_AREAS = ["events", "notices", "registrations", "payments", "checkin", "participants", "ambassadors", "mail", "results"] as const;
 export type AdminArea = (typeof ADMIN_AREAS)[number];
 
 export const ROLE_INFO: Record<AdminRole, { label: string; blurb: string }> = {
@@ -20,8 +20,10 @@ export const AREA_INFO: Record<AdminArea, string> = {
   events: "Events",
   notices: "Notices",
   registrations: "Registrations",
+  payments: "Payments",
   checkin: "Check-in",
   participants: "Participants",
+  ambassadors: "Ambassadors",
   mail: "Mail",
   results: "Results",
 };

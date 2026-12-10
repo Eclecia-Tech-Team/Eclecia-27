@@ -9,6 +9,7 @@ import { eventLookup } from "@/lib/events";
 import { sendEventRegistrationEmail } from "@/lib/auth-mail";
 import generateCode from "@/lib/generateTeamID";
 import { whenText } from "@/constants/schedule";
+import { getSettings } from "@/lib/settings";
 
 /**
  * Error codes the event page understands. `code` drives the client's next step
@@ -41,7 +42,7 @@ export interface Registrant {
  */
 export async function loadRegistrant(eventId: string): Promise<Registrant | NextResponse> {
   // Same switch that hides the sign-in pages: nobody registers before launch.
-  if (!registrationLive()) return fail(400, "CLOSED", "Registrations haven't opened yet.");
+  if (!(await registrationLive())) return fail(400, "CLOSED", "Registrations are closed right now.");
   const session = await auth();
   if (!session?.user?.id) return fail(401, "UNAUTHENTICATED", "Sign in to register.");
 
@@ -123,5 +124,5 @@ export const paymentNote = (event: IEventDocument, code?: string) =>
       ? ` Pay the fee with your registration ID ${code}; your entry is confirmed once it's paid.`
       : " Your team leader pays the fee; your entry is confirmed once it's paid.";
 
-/** Site-wide registration is live. */
-export const registrationLive = () => true;
+/** Site-wide registration switch (Admin → Settings), on top of each event's own isActive. */
+export const registrationLive = async () => (await getSettings()).registrationsOpen;

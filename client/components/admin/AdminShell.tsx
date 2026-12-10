@@ -1,61 +1,138 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { can, canManageAdmins, canSeeOverview, ROLE_INFO, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
 import { adminLogout } from "@/lib/admin/actions/auth";
+import { CommandPalette } from "./CommandPalette";
 import { Toaster } from "./ui";
 
-const NAV: { href: string; label: string; area: AdminArea | "admins" | "overview" }[] = [
-  { href: "/admin", label: "Overview", area: "overview" },
-  { href: "/admin/events", label: "Events", area: "events" },
-  { href: "/admin/notices", label: "Notices", area: "notices" },
-  { href: "/admin/registrations", label: "Registrations", area: "registrations" },
-  { href: "/admin/participants", label: "Participants", area: "participants" },
-  { href: "/admin/checkin", label: "Check-in", area: "checkin" },
-  { href: "/admin/results", label: "Results", area: "results" },
-  { href: "/admin/mail", label: "Mail", area: "mail" },
-  { href: "/admin/team", label: "Admins", area: "admins" },
+type Gate = AdminArea | "admins" | "overview";
+export type NavItem = { href: string; label: string; gate: Gate; count?: "payments" | "ambassadors" };
+
+export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  { label: "", items: [{ href: "/admin", label: "Overview", gate: "overview" }] },
+  {
+    label: "The fest",
+    items: [
+      { href: "/admin/events", label: "Events", gate: "events" },
+      { href: "/admin/notices", label: "Notices", gate: "notices" },
+      { href: "/admin/results", label: "Results", gate: "results" },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      { href: "/admin/registrations", label: "Registrations", gate: "registrations" },
+      { href: "/admin/payments", label: "Payments", gate: "payments", count: "payments" },
+      { href: "/admin/participants", label: "Participants", gate: "participants" },
+      { href: "/admin/ambassadors", label: "Ambassadors", gate: "ambassadors", count: "ambassadors" },
+    ],
+  },
+  {
+    label: "On the day",
+    items: [
+      { href: "/admin/checkin", label: "Check-in", gate: "checkin" },
+      { href: "/admin/mail", label: "Mail", gate: "mail" },
+    ],
+  },
+  {
+    label: "House",
+    items: [
+      { href: "/admin/team", label: "Admins", gate: "admins" },
+      { href: "/admin/activity", label: "Activity", gate: "admins" },
+      { href: "/admin/settings", label: "Settings", gate: "admins" },
+    ],
+  },
 ];
 
-export function AdminShell({ admin, children }: { admin: AdminIdentity; children: ReactNode }) {
+export const allowed = (admin: AdminIdentity, gate: Gate) => (gate === "overview" ? canSeeOverview(admin) : gate === "admins" ? canManageAdmins(admin) : can(admin, gate));
+
+type InstallEvent = Event & { prompt: () => Promise<void> };
+
+export function AdminShell({ admin, counts, children }: { admin: AdminIdentity; counts: { payments: number; ambassadors: number }; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [install, setInstall] = useState<InstallEvent | null>(null);
 
-  const items = NAV.filter((n) =>
-    n.area === "overview" ? canSeeOverview(admin) : n.area === "admins" ? canManageAdmins(admin) : can(admin, n.area),
-  );
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => allowed(admin, n.gate)) })).filter((g) => g.items.length);
   const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
   const roleLabel = admin.role === "master" ? "Master key" : ROLE_INFO[admin.role].label;
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    const onInstall = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as InstallEvent);
+    };
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("beforeinstallprompt", onInstall);
+    // Makes the panel installable; the worker itself caches nothing.
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("beforeinstallprompt", onInstall);
+    };
+  }, []);
+
   const nav = (
-    <nav className="adm-nav flex flex-col gap-0.5" aria-label="Admin">
-      {items.map((n) => (
-        <Link
-          key={n.href}
-          href={n.href}
-          aria-current={active(n.href) ? "page" : undefined}
-          onClick={() => setMenuOpen(false)}
-          className="border-l-2 border-transparent px-4 py-2 text-[14px] text-parchment/70 transition-colors hover:text-parchment"
-        >
-          {n.label}
-        </Link>
+    <nav className="adm-nav" aria-label="Control room">
+      {groups.map((g, i) => (
+        <div key={g.label || i} className={i ? "mt-6" : ""}>
+          {g.label && <div className="adm-label px-5 pb-2 !text-parchment/30">{g.label}</div>}
+          {g.items.map((n) => (
+            <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+              {n.label}
+              {n.count && counts[n.count] > 0 && (
+                <span className="adm-nav-count" title={`${counts[n.count]} waiting`}>
+                  {counts[n.count]}
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
       ))}
     </nav>
   );
 
-  const footer = (
-    <div className="border-t border-gold/15 px-4 py-4">
-      <div className="truncate text-[13px] text-parchment/80" title={admin.email}>
+  const searchButton = (
+    <button
+      type="button"
+      onClick={() => setPaletteOpen(true)}
+      className="flex h-9 w-full items-center gap-2.5 rounded-[3px] border border-[var(--a-line-2)] bg-black/30 px-3 text-[13px] text-parchment/45 transition-colors hover:border-[rgba(236,228,210,0.3)] hover:text-parchment/75"
+    >
+      <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.4}>
+        <circle cx="7" cy="7" r="4.5" />
+        <path d="M10.5 10.5L14 14" strokeLinecap="round" />
+      </svg>
+      Search
+      <span className="adm-kbd ml-auto">⌘K</span>
+    </button>
+  );
+
+  const account = (
+    <div className="border-t border-[var(--a-line)] px-5 py-4">
+      <div className="truncate text-[13px] text-parchment/85" title={admin.email}>
         {admin.email}
       </div>
-      <div className="adm-label mt-1">{roleLabel}</div>
-      <div className="mt-3 flex items-center gap-4 text-[13px]">
-        <a href="/" target="_blank" rel="noreferrer" className="text-parchment/55 hover:text-gold">
+      <div className="adm-label mt-1 !text-[rgba(217,164,65,0.75)]">{roleLabel}</div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+        <a href="/" target="_blank" rel="noreferrer" className="adm-link">
           View site ↗
         </a>
+        {install && (
+          <button type="button" className="adm-link" onClick={() => void install.prompt().then(() => setInstall(null))}>
+            Install app
+          </button>
+        )}
         <form
           action={async () => {
             await adminLogout();
@@ -63,7 +140,7 @@ export function AdminShell({ admin, children }: { admin: AdminIdentity; children
             router.refresh();
           }}
         >
-          <button type="submit" className="text-parchment/55 hover:text-gold">
+          <button type="submit" className="adm-link">
             Sign out
           </button>
         </form>
@@ -71,35 +148,50 @@ export function AdminShell({ admin, children }: { admin: AdminIdentity; children
     </div>
   );
 
+  const brand = (
+    <Link href="/admin" className="block">
+      <div className="font-taiganja text-[17px] tracking-[0.16em] text-gold">
+        ECLECIA<span className="ml-1.5 font-display text-[20px] font-semibold italic tracking-normal">’27</span>
+      </div>
+      <div className="adm-label mt-1">Control room</div>
+    </Link>
+  );
+
   return (
-    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[220px_minmax(0,1fr)]">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-gold/15 bg-black/40 lg:flex">
-        <Link href="/admin" className="px-4 pb-6 pt-6">
-          <div className="font-taiganja text-[18px] tracking-[0.12em] text-gold">ECLECIA&apos;27</div>
-          <div className="adm-label mt-1">Control room</div>
-        </Link>
-        <div className="flex-1 overflow-y-auto">{nav}</div>
-        {footer}
+    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[236px_minmax(0,1fr)]">
+      <aside className="adm-side sticky top-0 hidden h-dvh flex-col lg:flex">
+        <div className="px-5 pb-5 pt-6">{brand}</div>
+        <div className="px-4 pb-5">{searchButton}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-4">{nav}</div>
+        {account}
       </aside>
 
-      {/* Phone top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-gold/15 bg-[#060709]/95 px-4 py-3 backdrop-blur lg:hidden">
-        <Link href="/admin" className="font-taiganja text-[15px] tracking-[0.12em] text-gold">
-          ECLECIA&apos;27 <span className="adm-label ml-1">Control room</span>
-        </Link>
-        <button type="button" className="adm-btn" data-size="sm" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
-          {menuOpen ? "Close" : "Menu"}
-        </button>
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--a-line)] bg-[#07080a]/95 px-4 py-3 backdrop-blur lg:hidden">
+        {brand}
+        <div className="flex items-center gap-2">
+          <button type="button" className="adm-btn" data-size="icon" aria-label="Search" onClick={() => setPaletteOpen(true)}>
+            <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.4}>
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5L14 14" strokeLinecap="round" />
+            </svg>
+          </button>
+          <button type="button" className="adm-btn" data-size="sm" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
+            {menuOpen ? "Close" : "Menu"}
+          </button>
+        </div>
       </header>
       {menuOpen && (
-        <div className="fixed inset-x-0 top-[53px] z-20 border-b border-gold/15 bg-[#060709] lg:hidden">
-          <div className="py-2">{nav}</div>
-          {footer}
+        <div className="fixed inset-x-0 bottom-0 top-[61px] z-20 overflow-y-auto bg-[#07080a] lg:hidden">
+          <div className="py-4">{nav}</div>
+          {account}
         </div>
       )}
 
-      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <main className="min-w-0 px-4 pb-16 pt-7 sm:px-7 lg:px-12 lg:pt-11">
+        <div className="mx-auto max-w-[1320px]">{children}</div>
+      </main>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} admin={admin} />
       <Toaster />
     </div>
   );

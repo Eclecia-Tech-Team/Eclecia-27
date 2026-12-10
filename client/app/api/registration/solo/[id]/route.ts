@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import Event from "@/lib/models/Events";
-import CampusAmbassador from "@/lib/models/CampusAmbassador";
+import { resolveReferral, syncReferralCounts } from "@/lib/referrals";
 import { confirmByMail, createRegistration, fail, isEventFull, loadRegistrant, paymentNote } from "@/lib/registration";
 
 /** Register the signed-in visitor for a solo event. `id`: event id or slug. */
@@ -17,17 +17,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (event.isTeamEvent) return fail(400, "WRONG_FORMAT", "This is a team event: create or join a team.");
     if (await isEventFull(event)) return fail(400, "FULL", "This event is full.");
 
-    let validRefCode: string | undefined = undefined;
-    if (rawRefCode) {
-      const ambassadorExists = await CampusAmbassador.exists({ ambassadorCode: rawRefCode });
-      if (ambassadorExists) {
-        validRefCode = rawRefCode;
-        await CampusAmbassador.updateOne(
-          { ambassadorCode: rawRefCode },
-          { $inc: { referralCount: 1 } }
-        );
-      }
-    }
+    // Active ambassadors only, never your own code. Counted after the registration exists.
+    const validRefCode = await resolveReferral(rawRefCode, user._id);
 
     const registration = await createRegistration({
       eventId: event._id,
@@ -37,6 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ...(validRefCode ? { referredByCode: validRefCode } : {}),
     });
     await Event.updateOne({ _id: event._id }, { $addToSet: { registrations: registration._id } });
+    await syncReferralCounts([validRefCode]);
     confirmByMail(user, event, registration.registrationCode);
 
     return NextResponse.json(

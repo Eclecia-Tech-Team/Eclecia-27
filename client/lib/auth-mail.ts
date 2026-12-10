@@ -147,6 +147,7 @@ export async function sendCampusAmbassadorEmail(
     college: string;
     graduationYear: number;
     ambassadorCode: string;
+    whatsappLink?: string;
   },
 ) {
   const html = getCampusAmbassadorEmailHtml(params);

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { requireArea } from "@/lib/admin/page-guard";
 import { can } from "@/lib/admin/access";
 import { listEvents } from "@/lib/admin/queries";
-import { PageHeader, Empty } from "@/components/admin/ui";
+import { Empty, PageHeader } from "@/components/admin/ui";
 import { EventsTable } from "@/components/admin/EventsTable";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Events" };
 
 export default async function AdminEventsPage() {
   const admin = await requireArea("events");
@@ -14,17 +15,18 @@ export default async function AdminEventsPage() {
   return (
     <>
       <PageHeader
+        eyebrow="The fest"
         title="Events"
-        sub={`${events.length} events · ${events.filter((e) => e.isActive).length} open for registration`}
+        sub="Everything a participant sees on an event's page: details, schedule, rules, fees and whether registration is open."
         actions={
           writable && (
             <Link href="/admin/events/new" className="adm-btn" data-variant="primary">
-              + New event
+              New event
             </Link>
           )
         }
       />
-      {events.length ? <EventsTable events={events} writable={writable} /> : <Empty>No events yet. Create one, or run `bun run seed:events`.</Empty>}
+      {events.length ? <EventsTable events={events} writable={writable} /> : <Empty title="No events yet">Create one, or run `bun run seed:events` to load the line-up.</Empty>}
     </>
   );
 }

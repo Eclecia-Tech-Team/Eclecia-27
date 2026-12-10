@@ -111,3 +111,38 @@ export async function deleteEvent(id: string): Promise<ActionResult> {
   await audit(g.admin, "deleted event", event.eventName);
   return { ok: true };
 }
+
+/** Open or close registration for several events at once. */
+export async function bulkSetOpen(ids: string[], isActive: boolean): Promise<ActionResult<{ changed: number }>> {
+  const g = await guard("events", true);
+  if (!g.ok) return g;
+  const clean = (ids ?? []).filter(isId).slice(0, 200);
+  if (!clean.length) return { ok: false, error: "Nothing selected." };
+  await connect();
+  const res = await Event.updateMany({ _id: { $in: clean } }, { $set: { isActive: Boolean(isActive) } });
+  await audit(g.admin, isActive ? "opened registrations" : "closed registrations", `${clean.length} events`);
+  return { ok: true, changed: res.modifiedCount };
+}
+
+/** A closed copy of an event (same rules, coordinators, format), for the next round or a similar event. */
+export async function duplicateEvent(id: string): Promise<ActionResult<{ id: string }>> {
+  const g = await guard("events", true);
+  if (!g.ok) return g;
+  if (!isId(id)) return { ok: false, error: "Event not found." };
+  await connect();
+  const src = await Event.findById(id).lean<Record<string, unknown> & { eventName: string; slug: string }>();
+  if (!src) return { ok: false, error: "Event not found." };
+  const { _id, registrations, createdAt, updatedAt, __v, ...rest } = src as Record<string, unknown>;
+  void _id; void registrations; void createdAt; void updatedAt; void __v;
+  for (let n = 2; n < 30; n++) {
+    const suffix = ` ${n}`;
+    const eventName = `${src.eventName.slice(0, 30 - suffix.length)}${suffix}`;
+    const slug = `${src.slug}-${n}`;
+    if (await Event.exists({ $or: [{ slug }, { eventName }] })) continue;
+    const copy = await Event.create({ ...rest, eventName, slug, isActive: false, registrations: [] });
+    invalidateAtlas();
+    await audit(g.admin, "duplicated event", `${src.eventName} → ${eventName}`);
+    return { ok: true, id: copy._id.toString() };
+  }
+  return { ok: false, error: "Too many copies of that event already." };
+}

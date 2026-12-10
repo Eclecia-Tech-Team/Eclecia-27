@@ -48,9 +48,7 @@ function RolePicker({ role, areas, onChange }: { role: AdminRole; areas: AdminAr
   );
 }
 
-type Activity = { id: string; by: string; action: string; target: string; detail: string; at: string };
-
-export function AdminsManager({ admins, meId, activity }: { admins: AdminRow[]; meId: string; activity: Activity[] }) {
+export function AdminsManager({ admins, meId }: { admins: AdminRow[]; meId: string }) {
   const { run, pending } = useAction();
   const [invite, setInvite] = useState<{ email: string; role: AdminRole; areas: AdminArea[] } | null>(null);
   const [editing, setEditing] = useState<{ id: string; role: AdminRole; areas: AdminArea[] } | null>(null);
@@ -93,7 +91,7 @@ export function AdminsManager({ admins, meId, activity }: { admins: AdminRow[]; 
               <Badge tone={a.role === "admin" ? "warn" : "info"}>{ROLE_INFO[a.role].label}</Badge>
               {a.role === "custom" && <span className="text-[12px] text-parchment/50">{a.areas.map((x) => AREA_INFO[x]).join(", ")}</span>}
               {!a.joined && <Badge>invited</Badge>}
-              {a.id === meId && <Badge tone="ok">you</Badge>}
+              {a.id === meId && <Badge tone="ok">You</Badge>}
             </div>
             <div className="mt-1 text-[12px] text-parchment/45">
               Added by {a.invitedBy}
@@ -139,30 +137,6 @@ export function AdminsManager({ admins, meId, activity }: { admins: AdminRow[]; 
       </ul>
       {!admins.length && <p className="text-[14px] text-parchment/55">No admins yet. Invite yourself first.</p>}
 
-      <section className="mt-6">
-        <h2 className="adm-label">Recent activity</h2>
-        {activity.length ? (
-          <div className="adm-panel mt-3 overflow-x-auto">
-            <table className="adm-table min-w-[640px]">
-              <tbody>
-                {activity.map((r) => (
-                  <tr key={r.id}>
-                    <td className="whitespace-nowrap text-[12.5px] text-parchment/50">{fmtDate(r.at)}</td>
-                    <td className="text-[13px] text-parchment/70">{r.by}</td>
-                    <td className="text-[13px]">
-                      {r.action}
-                      {r.target && <span className="text-gold/90"> · {r.target}</span>}
-                      {r.detail && <span className="text-parchment/50"> · {r.detail}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-3 text-[13px] text-parchment/50">Nothing yet. Payments, check-in fixes, role changes and mail sends show up here.</p>
-        )}
-      </section>
     </div>
   );
 }

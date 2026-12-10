@@ -11,6 +11,34 @@ import { Badge, Button, toast } from "./ui";
 /** The same pass scanned again within this window is ignored (camera sees it every frame). */
 const SAME_PASS_MS = 5000;
 
+/** A short tone per outcome, so a volunteer can keep their eyes on the queue. */
+function beep(status: CheckInResult["status"]) {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    const notes = status === "success" ? [880, 1320] : status === "warning" ? [660, 660] : [220, 180];
+    notes.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = status === "success" ? "sine" : "square";
+      osc.frequency.value = f;
+      const t = ctx.currentTime + i * 0.13;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.13);
+    });
+    setTimeout(() => void ctx.close(), 600);
+  } catch {
+    /* no audio on this device */
+  }
+}
+
+type Scan = { at: number; status: CheckInResult["status"]; name: string; message: string; action: "entry" | "food" };
+const DOT: Record<CheckInResult["status"], "ok" | "warn" | "bad"> = { success: "ok", warning: "warn", denied: "bad", error: "bad" };
+
 const TONE: Record<CheckInResult["status"], { ring: string; text: string; label: string }> = {
   success: { ring: "border-[#8fc79a] bg-[#8fc79a]/10", text: "text-[#a9dcb2]", label: "Allowed" },
   warning: { ring: "border-[#e6c06a] bg-[#e6c06a]/10", text: "text-[#f0d28c]", label: "Already done" },
@@ -26,6 +54,24 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
   const [result, setResult] = useState<(CheckInResult & { action: "entry" | "food" }) | null>(null);
   const [counts, setCounts] = useState<{ for: string; checkedIn: number; verified: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const [torch, setTorch] = useState<"none" | "off" | "on">("none");
+  const [sound, setSound] = useState(true);
+  const [history, setHistory] = useState<Scan[]>([]);
+  const soundRef = useRef(true);
+  useEffect(() => {
+    const saved = localStorage.getItem("ecl-desk-sound") !== "off";
+    soundRef.current = saved;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read a saved preference once, after hydration
+    setSound(saved);
+  }, []);
+  const flipSound = () => {
+    const next = !sound;
+    setSound(next);
+    soundRef.current = next;
+    localStorage.setItem("ecl-desk-sound", next ? "on" : "off");
+    if (next) beep("success");
+  };
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -43,6 +89,7 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    setTorch("none");
     setCamera("off");
   }, []);
   useEffect(() => stop, [stop]);
@@ -79,10 +126,13 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
     try {
       const r = await checkIn({ eventId: id, qr, action: act });
       setResult({ ...r, action: act });
+      setHistory((h) => [{ at: Date.now(), status: r.status, name: r.name ?? "Unknown pass", message: r.message, action: act }, ...h].slice(0, 40));
       if (r.status === "success") refreshCount(id);
       navigator.vibrate?.(r.status === "success" ? 60 : [80, 60, 80]);
+      if (soundRef.current) beep(r.status);
     } catch {
       setResult({ status: "error", message: "Network problem. Scan again.", action: act });
+      if (soundRef.current) beep("error");
     } finally {
       setBusy(false);
       // Give the volunteer a moment to read the result before scanning resumes.
@@ -90,12 +140,17 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
     }
   }, [refreshCount]);
 
-  const start = async () => {
+  const start = async (side: "environment" | "user" = facing) => {
     setResult(null);
+    streamRef.current?.getTracks().forEach((t) => t.stop());
     setCamera("starting");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: side }, width: { ideal: 1280 } }, audio: false });
       streamRef.current = stream;
+      setFacing(side);
+      // The torch only exists on some rear cameras; the browser says whether this one has it.
+      const caps = stream.getVideoTracks()[0]?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+      setTorch(caps?.torch ? "off" : "none");
       const video = videoRef.current!;
       video.srcObject = stream;
       await video.play();
@@ -136,7 +191,20 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
     return () => clearTimeout(timer);
   }, [camera, submit]);
 
+  const flipTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || torch === "none") return;
+    const on = torch !== "on";
+    try {
+      await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+      setTorch(on ? "on" : "off");
+    } catch {
+      toast("This camera's light can't be switched from the browser", "bad");
+    }
+  };
+
   const tone = result ? TONE[result.status] : null;
+  const admitted = history.filter((h) => h.status === "success" && h.action === "entry").length;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
@@ -192,9 +260,21 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
             ) : (
               <p className="text-[14px] text-parchment/55">{eventId ? "Point the camera at the participant's pass QR." : "Pick an event first."}</p>
             )}
-            <Button variant="primary" disabled={!eventId || camera === "starting"} onClick={start}>
+            <Button variant="primary" disabled={!eventId || camera === "starting"} onClick={() => start()}>
               {camera === "starting" ? "Starting camera…" : "Start scanning"}
             </Button>
+          </div>
+        )}
+        {camera === "on" && (
+          <div className="absolute inset-x-0 top-0 flex justify-between gap-2 p-2.5">
+            <button type="button" className="adm-btn bg-black/60 backdrop-blur" data-size="sm" onClick={() => start(facing === "environment" ? "user" : "environment")}>
+              Flip camera
+            </button>
+            {torch !== "none" && (
+              <button type="button" className={`adm-btn bg-black/60 backdrop-blur ${torch === "on" ? "border-gold text-gold" : ""}`} data-size="sm" aria-pressed={torch === "on"} onClick={flipTorch}>
+                {torch === "on" ? "Light on" : "Light"}
+              </button>
+            )}
           </div>
         )}
         {busy && <div className="absolute inset-x-0 bottom-0 bg-black/70 py-2 text-center text-[13px]">Checking…</div>}
@@ -222,9 +302,34 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
 
       {eventId && action === "entry" && <ManualLookup eventId={eventId} onCheckedIn={() => refreshCount(eventId)} />}
 
+      {history.length > 0 && (
+        <details className="adm-panel p-4">
+          <summary className="cursor-pointer text-[14px] text-parchment/75">
+            This session · <span className="adm-num">{history.length}</span> scans, <span className="adm-num">{admitted}</span> let in
+          </summary>
+          <ul className="mt-3 divide-y divide-[var(--a-line)]">
+            {history.map((h) => (
+              <li key={h.at} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="truncate text-[14px] text-parchment">{h.name}</div>
+                  <div className="truncate text-[12px] text-parchment/50">{h.message}</div>
+                </div>
+                <div className="flex flex-none flex-col items-end gap-0.5">
+                  <Badge tone={DOT[h.status]}>{h.action === "food" ? "Food" : "Entry"}</Badge>
+                  <span className="adm-num text-[11.5px] text-parchment/40">{new Date(h.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       <div className="flex items-center justify-between text-[13px] text-parchment/50">
-        <span>{count ? `${count.checkedIn} of ${count.verified} verified are in` : ""}</span>
+        <span>{count ? `${count.checkedIn} of ${count.verified} confirmed are in` : ""}</span>
         <div className="flex gap-4">
+          <button type="button" className="hover:text-gold" aria-pressed={sound} onClick={flipSound}>
+            Sound {sound ? "on" : "off"}
+          </button>
           {camera === "on" && (
             <button type="button" className="hover:text-gold" onClick={stop}>
               Stop camera
@@ -282,9 +387,9 @@ function ManualLookup({ eventId, onCheckedIn }: { eventId: string; onCheckedIn: 
               </div>
             </div>
             {m.checkedIn ? (
-              <Badge tone="ok">in</Badge>
+              <Badge tone="ok">In</Badge>
             ) : !m.verified ? (
-              <Badge tone="bad">not verified</Badge>
+              <Badge tone="bad">Not confirmed</Badge>
             ) : (
               <Button size="sm" variant="primary" disabled={busyId === m.id} onClick={() => admit(m)}>
                 Check in

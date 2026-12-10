@@ -12,7 +12,7 @@ export default async function AdminNoticesPage({ searchParams }: { searchParams:
   const [notices, events] = await Promise.all([listNotices(one(event)), eventOptions()]);
   return (
     <>
-      <PageHeader title="Notices" sub="Shown on event pages: timing changes, venue moves, reminders. Fest-wide notices appear on every event." />
+      <PageHeader eyebrow="The fest" title="Notices" sub="Shown on event pages: timing changes, venue moves, reminders. Fest-wide notices appear on every event." />
       <NoticesManager notices={notices} events={events} writable={can(admin, "notices", true)} />
     </>
   );

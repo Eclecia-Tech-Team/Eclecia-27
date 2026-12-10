@@ -80,7 +80,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
   if (!record) return null;
 
   const now = new Date();
-  const [categories, noticeDocs, viewer, result] = await Promise.all([
+  const [categories, noticeDocs, viewer, result, siteOpen] = await Promise.all([
     getAtlasCategories(),
     EventNotice.find({
       $and: [
@@ -93,6 +93,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
       .lean<(IEventNotice & { _id: { toString(): string } })[]>(),
     userId ? loadViewer(record, userId) : null,
     EventResult.findOne({ eventId: record._id, isPublished: true }).select("entries").lean<{ entries: IResultEntry[] } | null>(),
+    registrationLive(),
   ]);
 
   const category = categories.find((c) => c.name === record.category) ?? null;
@@ -117,7 +118,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
       minMembers: record.minMembersPerTeam ?? 1,
       maxMembers: record.maxMembersPerTeam ?? 1,
       // Closed everywhere until the site-wide switch is on.
-      isActive: record.isActive && registrationLive(),
+      isActive: record.isActive && siteOpen,
       isPaidEvent: record.isPaidEvent,
       fees: record.fees ?? 0,
       prizePool: record.prizePool ?? "TBD",
@@ -141,7 +142,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
     })),
     results: result?.entries.length
       ? result.entries.map((e) => ({
-          place: PLACE_LABEL[e.place] ?? e.place,
+          place: e.label || (PLACE_LABEL[e.place] ?? e.place),
           teamName: e.teamName ?? "",
           names: e.names ?? [],
           note: e.note ?? "",

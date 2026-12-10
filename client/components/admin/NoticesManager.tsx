@@ -47,8 +47,8 @@ export function NoticesManager({ notices, events, writable }: { notices: NoticeR
               <li key={n.id} className={`adm-panel p-4 ${n.expired ? "opacity-55" : ""} ${editing?.id === n.id ? "border-gold" : ""}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={n.tone === "important" ? "warn" : n.tone === "update" ? "info" : "mute"}>{n.tone}</Badge>
-                  {n.pinned && <Badge tone="warn">pinned</Badge>}
-                  {n.expired && <Badge tone="bad">expired</Badge>}
+                  {n.pinned && <Badge tone="gold">Pinned</Badge>}
+                  {n.expired && <Badge tone="bad">Expired</Badge>}
                   <span className="text-[12px] text-parchment/50">
                     {n.eventName ?? "Every event"} · {fmtDate(n.createdAt)}
                     {n.expiresOn && !n.expired && ` · until ${n.expiresOn}`}
@@ -75,7 +75,7 @@ export function NoticesManager({ notices, events, writable }: { notices: NoticeR
             ))}
           </ul>
         ) : (
-          <Empty>No notices here yet.</Empty>
+          <Empty title="No notices here yet">Post one and it shows on the event pages straight away.</Empty>
         )}
       </div>
 

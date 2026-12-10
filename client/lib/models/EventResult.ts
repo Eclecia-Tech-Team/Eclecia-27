@@ -11,6 +11,8 @@ export interface IResultEntry {
   teamId?: mongoose.Types.ObjectId;
   names: string[];
   note?: string;
+  /** Custom award name shown instead of the place ("Best Director"). */
+  label?: string;
 }
 
 /** One event's podium. Shown on the event page once published. */
@@ -30,6 +32,7 @@ const entrySchema = new Schema(
     teamId: { type: Schema.Types.ObjectId, ref: "Team" },
     names: { type: [String], default: [] },
     note: { type: String, trim: true, maxlength: 200 },
+    label: { type: String, trim: true, maxlength: 60 },
   },
   { _id: false },
 );

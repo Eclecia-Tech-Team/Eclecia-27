@@ -71,6 +71,9 @@ const registrationSchema = new Schema(
   { timestamps: true }
 );
 
+// Referral lookups (ambassador counts, "who did they bring in").
+registrationSchema.index({ referredByCode: 1 }, { sparse: true });
+
 // One entry per person per event; also the guard against double-submits.
 registrationSchema.index({ eventId: 1, participant: 1 }, { unique: true });
 

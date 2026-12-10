@@ -90,3 +90,10 @@ export async function guard(area: AdminArea | "admins", write = false): Promise<
   const allowed = area === "admins" ? canManageAdmins(admin) : can(admin, area, write);
   return allowed ? { ok: true, admin } : { ok: false, error: "Your role can't do that." };
 }
+
+/** Like guard, but passes if the admin may act in any one of the areas (e.g. marking a payment: registrations or payments). */
+export async function guardAny(areas: AdminArea[], write = false): Promise<Guarded> {
+  const admin = await getAdmin();
+  if (!admin) return { ok: false, error: "Your session ended. Sign in again." };
+  return areas.some((a) => can(admin, a, write)) ? { ok: true, admin } : { ok: false, error: "Your role can't do that." };
+}

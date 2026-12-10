@@ -5,7 +5,7 @@ import Event from "@/lib/models/Events";
 import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
-import { guard } from "@/lib/admin/session";
+import { guard, guardAny } from "@/lib/admin/session";
 import { audit } from "@/lib/admin/audit";
 import type { ActionResult } from "./events";
 
@@ -38,7 +38,7 @@ export async function updateRegistration(id: string, patch: RegistrationPatch): 
   if (!wantsVerify && !wantsDesk) return { ok: true };
   const gate = wantsDesk ? await guard("checkin", true) : null;
   if (gate && !gate.ok) return gate;
-  const reg = wantsVerify ? await guard("registrations", true) : null;
+  const reg = wantsVerify ? await guardAny(["registrations", "payments"], true) : null;
   if (reg && !reg.ok) return reg;
   const admin = (gate ?? reg)!;
   if (!admin.ok) return admin;
@@ -92,7 +92,7 @@ export async function updateRegistration(id: string, patch: RegistrationPatch): 
  * or failed un-verifies them.
  */
 export async function setTeamPayment(teamId: string, status: "pending" | "completed" | "failed"): Promise<ActionResult> {
-  const g = await guard("registrations", true);
+  const g = await guardAny(["registrations", "payments"], true);
   if (!g.ok) return g;
   if (!isId(teamId) || !["pending", "completed", "failed"].includes(status)) return { ok: false, error: "Team not found." };
   await connect();
@@ -114,4 +114,20 @@ export async function setTeamPayment(teamId: string, status: "pending" | "comple
   await Registration.updateMany({ teamId }, { $set: { verified: status === "completed" } });
   await audit(g.admin, `team payment ${team.paymentStatus ?? "none"} → ${status}`, `${team.teamName || team.teamCode} @ ${event.eventName}`);
   return { ok: true };
+}
+
+/** Verify or un-verify many solo registrations at once. Paid-team members are skipped (use the team's payment). */
+export async function bulkVerify(ids: string[], verified: boolean): Promise<ActionResult<{ changed: number; skipped: number }>> {
+  const g = await guardAny(["registrations", "payments"], true);
+  if (!g.ok) return g;
+  const clean = Array.from(new Set((ids ?? []).filter(isId))).slice(0, 500);
+  if (!clean.length) return { ok: false, error: "Nothing selected." };
+  await connect();
+  const regs = await Registration.find({ _id: { $in: clean } }).select("teamId").lean<{ _id: unknown; teamId?: unknown }[]>();
+  const teamIds = regs.map((r) => r.teamId).filter(Boolean);
+  const paidTeams = new Set((await Team.find({ _id: { $in: teamIds }, paymentStatus: { $exists: true, $ne: null } }).select("_id").lean<{ _id: unknown }[]>()).map((t) => String(t._id)));
+  const allowed = regs.filter((r) => !r.teamId || !paidTeams.has(String(r.teamId))).map((r) => r._id);
+  const res = await Registration.updateMany({ _id: { $in: allowed } }, { $set: { verified: Boolean(verified) } });
+  await audit(g.admin, verified ? "bulk verified" : "bulk unverified", `${res.modifiedCount} registrations`, `${regs.length - allowed.length} paid-team members skipped`);
+  return { ok: true, changed: res.modifiedCount, skipped: regs.length - allowed.length };
 }
