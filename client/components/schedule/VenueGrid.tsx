@@ -45,7 +45,8 @@ export function VenueGrid({
   const nowAt = (now.minutes - from * 60) / 60;
   const showNow = isToday && nowAt >= 0 && nowAt <= hours;
 
-  const rows = [...venues];
+  // Only venues with something on this day get a row.
+  const rows = venues.filter((v) => day.timed.some((e) => e.venue === v.key));
   if (day.timed.some((e) => !e.venue)) rows.push({ key: TBA_ROW, name: "Venue TBA" });
 
   const scroller = useRef<HTMLDivElement>(null);

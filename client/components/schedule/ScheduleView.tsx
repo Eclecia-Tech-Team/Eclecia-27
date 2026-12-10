@@ -158,14 +158,17 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                     </p>
                   </div>
 
+                  <div key={view} className="sch-swap">
                   {view === "timeline" ? (
                     <>
                       {chips.length > 1 && <VenueStrip chips={chips} total={day.timed.length} value={venue} onChange={setVenue} />}
-                      {events.length ? (
-                        <Timeline day={day} events={events} now={now} live={live} venueName={venueName} />
-                      ) : (
-                        <EmptyDay text={day.timed.length ? "Nothing at this venue today." : "No timings for this day yet. They land here as soon as they’re fixed."} />
-                      )}
+                      <div key={venue} className="sch-swap">
+                        {events.length ? (
+                          <Timeline day={day} events={events} now={now} live={live} venueName={venueName} />
+                        ) : (
+                          <EmptyDay text={day.timed.length ? "Nothing at this venue today." : "No timings for this day yet. They land here as soon as they’re fixed."} />
+                        )}
+                      </div>
                     </>
                   ) : (
                     <>
@@ -182,6 +185,7 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                       )}
                     </>
                   )}
+                  </div>
 
                   <Untimed events={day.untimed} venueName={venueName} indent={view === "timeline"} />
                 </section>

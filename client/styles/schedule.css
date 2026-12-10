@@ -177,6 +177,9 @@ a:focus-visible .sch-name { color: var(--sch-bright); }
 /* A newly picked day: fades in, sliding a little from the side its dial sits on. */
 @keyframes sch-day-in { from { opacity: 0; transform: translate(calc(var(--dir, 0) * 22px), 6px); } }
 .sch-day-in { animation: sch-day-in 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+/* Switching venue or Timeline / By venue: the new content settles in with a soft fade and lift. */
+@keyframes sch-swap { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } }
+.sch-swap { animation: sch-swap 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .sch-dial-btn:hover,
 .sch-dial-btn:focus-visible { opacity: 1 !important; }
 
@@ -432,6 +435,6 @@ a:focus-visible .sch-name { color: var(--sch-bright); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sch-day-in { animation: none; }
+  .sch-day-in, .sch-swap { animation: none; }
   .sch-dial-btn, .sch-dial-glow { transition: none; }
 }
