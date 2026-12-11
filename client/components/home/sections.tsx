@@ -739,7 +739,7 @@ export function DuskSection({
           </em>
         </h2>
         <h2 className={duskHeading(compact)}>
-          The Storm Returns.{" "}
+          The Storm Returns <em className="italic">to</em>{" "}
           <em className="font-nasyhama font-normal italic text-gold">
             Reclaim the Throne.
           </em>
