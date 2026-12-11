@@ -6,7 +6,6 @@ import type { listResults } from "@/lib/admin/queries";
 import { ago } from "@/lib/admin/format";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Badge, Empty, useQueryState } from "./ui";
-import { ap } from "@/lib/admin/path";
 
 type Row = Awaited<ReturnType<typeof listResults>>[number];
 const STATE: Record<string, string> = { published: "Published", draft: "Draft", none: "Not started" };
@@ -63,7 +62,7 @@ export function ResultsTable({ events }: { events: Row[] }) {
               {grouped(rows, (e) => (
                 <tr key={e.id}>
                   <td>
-                    <Link href={ap(`/admin/results/${e.id}`)} className="font-medium text-parchment hover:text-[#ffd875]">
+                    <Link href={`/admin/results/${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
                       {e.name}
                     </Link>
                     <div className="text-[12px] text-parchment/45">

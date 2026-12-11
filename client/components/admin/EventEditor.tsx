@@ -10,7 +10,6 @@ import { slugify, type EventInput } from "@/lib/admin/event-input";
 import { deleteEvent, saveEvent } from "@/lib/admin/actions/events";
 import { Button, ConfirmButton, Field, PageHeader, SwitchRow, toast, useAction } from "./ui";
 import { RulesEditor } from "./RulesEditor";
-import { ap } from "@/lib/admin/path";
 
 type Props = { id: string | null; initial: EventInput; registrations: number; writable: boolean; venueSuggestions?: string[] };
 
@@ -39,7 +38,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
       success: id ? "Saved" : "Event created",
       onOk: (r) => {
         setSaved(e);
-        if (!id) router.replace(ap(`/admin/events/${r.id}`));
+        if (!id) router.replace(`/admin/events/${r.id}`);
       },
     });
 
@@ -51,7 +50,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
       }}
       className="pb-28"
     >
-      <Link href={ap("/admin/events")} className="adm-label hover:text-gold">
+      <Link href="/admin/events" className="adm-label hover:text-gold">
         ← Events
       </Link>
       <div className="mt-3">
@@ -245,7 +244,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
                 refresh: false,
                 onOk: () => {
                   toast("Event deleted");
-                  router.replace(ap("/admin/events"));
+                  router.replace("/admin/events");
                 },
               })
             }

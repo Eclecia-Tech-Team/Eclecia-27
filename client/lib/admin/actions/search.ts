@@ -8,7 +8,6 @@ import User from "@/lib/models/User";
 import CampusAmbassador from "@/lib/models/CampusAmbassador";
 import { getAdmin } from "@/lib/admin/session";
 import { can } from "@/lib/admin/access";
-import { ap } from "@/lib/admin/path";
 
 export interface SearchHit {
   kind: "event" | "person" | "team" | "registration" | "ambassador";
@@ -37,7 +36,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
         .select("eventName category")
         .limit(5)
         .lean<{ _id: unknown; eventName: string; category: string }[]>()
-        .then((rows) => void rows.forEach((e) => hits.push({ kind: "event", id: String(e._id), title: e.eventName, sub: e.category, href: ap(`/admin/events/${e._id}`) }))),
+        .then((rows) => void rows.forEach((e) => hits.push({ kind: "event", id: String(e._id), title: e.eventName, sub: e.category, href: `/admin/events/${e._id}` }))),
     );
   }
   if (can(admin, "participants") || can(admin, "registrations")) {
@@ -46,7 +45,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
         .select("fullName username email")
         .limit(6)
         .lean<{ _id: unknown; fullName?: string; username: string; email: string }[]>()
-        .then((rows) => void rows.forEach((u) => hits.push({ kind: "person", id: String(u._id), title: u.fullName || u.username, sub: u.email, href: ap(`/admin/participants?person=${u._id}`) }))),
+        .then((rows) => void rows.forEach((u) => hits.push({ kind: "person", id: String(u._id), title: u.fullName || u.username, sub: u.email, href: `/admin/participants?person=${u._id}` }))),
     );
   }
   if (can(admin, "registrations") || can(admin, "payments")) {
@@ -55,7 +54,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
         .select("teamName teamCode")
         .limit(5)
         .lean<{ _id: unknown; teamName?: string; teamCode: string }[]>()
-        .then((rows) => void rows.forEach((t) => hits.push({ kind: "team", id: String(t._id), title: t.teamName || t.teamCode, sub: t.teamCode, href: ap(`/admin/registrations?view=teams&team=${t._id}`) }))),
+        .then((rows) => void rows.forEach((t) => hits.push({ kind: "team", id: String(t._id), title: t.teamName || t.teamCode, sub: t.teamCode, href: `/admin/registrations?view=teams&team=${t._id}` }))),
       Registration.find({ registrationCode: re })
         .select("registrationCode participant eventId")
         .populate("participant", "fullName username")
@@ -69,7 +68,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
               id: String(r._id),
               title: r.registrationCode,
               sub: `${r.participant?.fullName || r.participant?.username || "?"} · ${r.eventId?.eventName ?? "?"}`,
-              href: ap(`/admin/registrations?q=${encodeURIComponent(r.registrationCode)}`),
+              href: `/admin/registrations?q=${encodeURIComponent(r.registrationCode)}`,
             }),
           ),
         ),
@@ -81,7 +80,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
         .select("name ambassadorCode college")
         .limit(5)
         .lean<{ _id: unknown; name: string; ambassadorCode: string; college: string }[]>()
-        .then((rows) => void rows.forEach((a) => hits.push({ kind: "ambassador", id: String(a._id), title: a.name, sub: `${a.ambassadorCode} · ${a.college}`, href: ap(`/admin/ambassadors?q=${encodeURIComponent(a.ambassadorCode)}`) }))),
+        .then((rows) => void rows.forEach((a) => hits.push({ kind: "ambassador", id: String(a._id), title: a.name, sub: `${a.ambassadorCode} · ${a.college}`, href: `/admin/ambassadors?q=${encodeURIComponent(a.ambassadorCode)}` }))),
     );
   }
   await Promise.all(jobs);

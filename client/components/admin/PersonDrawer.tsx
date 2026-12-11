@@ -9,7 +9,6 @@ import { cancelRegistration, loadPerson } from "@/lib/admin/actions/teams";
 import { updateRegistration } from "@/lib/admin/actions/registrations";
 import { updateParticipant } from "@/lib/admin/actions/participants";
 import { Badge, Button, ConfirmButton, Copy, Drawer, Field, Switch, Tag, fmtDate, fmtDay, rupees, toast, useAction } from "./ui";
-import { ap } from "@/lib/admin/path";
 
 export interface PersonPerms {
   editPeople: boolean;
@@ -55,7 +54,7 @@ export function PersonDrawer({ id, onClose, perms, onOpenTeam }: { id: string | 
         p && (
           <>
             {perms.mail && (
-              <Link href={ap(`/admin/mail?to=person:${p.id}`)} className="adm-btn">
+              <Link href={`/admin/mail?to=person:${p.id}`} className="adm-btn">
                 Email
               </Link>
             )}
@@ -127,7 +126,7 @@ export function PersonDrawer({ id, onClose, perms, onOpenTeam }: { id: string | 
               <Info label="Joined">{fmtDay(p.joined)}</Info>
               <Info label="Ambassador">
                 {p.ambassador ? (
-                  <Link href={ap(`/admin/ambassadors?q=${p.ambassador.code}`)} className="adm-link">
+                  <Link href={`/admin/ambassadors?q=${p.ambassador.code}`} className="adm-link">
                     <span className="adm-code text-gold">{p.ambassador.code}</span> · {p.ambassador.referrals} referred
                   </Link>
                 ) : (

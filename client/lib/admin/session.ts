@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import connect from "@/lib/mongoose";
 import AdminUser from "@/lib/models/AdminUser";
-import { can, canManageAdmins, MASTER_NAME, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
+import { can, canManageAdmins, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
 
 const COOKIE = "ecl_admin";
 const MAX_AGE_SEC = 12 * 60 * 60;
@@ -70,7 +70,7 @@ export const getAdmin = cache(async (): Promise<AdminIdentity | null> => {
   const { id } = token;
   if (id === "master") {
     if (!process.env.ADMIN_MASTER_KEY || token.v !== masterVersion()) return null;
-    return { id: "master", email: MASTER_NAME, role: "master", areas: [] };
+    return { id: "master", email: "master key", role: "master", areas: [] };
   }
   if (!/^[a-f\d]{24}$/i.test(id)) return null;
   await connect();

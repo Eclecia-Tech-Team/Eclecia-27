@@ -4,7 +4,6 @@ import { listAmbassadors } from "@/lib/admin/ambassadors";
 import { getSettings } from "@/lib/settings";
 import { PageHeader } from "@/components/admin/ui";
 import { AmbassadorsDesk } from "@/components/admin/AmbassadorsDesk";
-import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ambassadors" };
@@ -27,10 +26,10 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
         sub="The campus ambassador programme: who's in, whose code is bringing people, and who has earned what was promised."
         actions={
           <>
-            <a className="adm-btn" href={ap(`/api/admin/export/ambassadors?format=xlsx${qs ? `&${qs}` : ""}`)}>
+            <a className="adm-btn" href={`/api/admin/export/ambassadors?format=xlsx${qs ? `&${qs}` : ""}`}>
               Excel
             </a>
-            <a className="adm-btn" href={ap(`/api/admin/export/ambassadors?format=csv${qs ? `&${qs}` : ""}`)}>
+            <a className="adm-btn" href={`/api/admin/export/ambassadors?format=csv${qs ? `&${qs}` : ""}`}>
               CSV
             </a>
           </>

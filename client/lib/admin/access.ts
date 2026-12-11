@@ -1,11 +1,7 @@
-import { ap } from "@/lib/admin/path";
 /**
  * Admin roles and what each may do. No server imports: the panel's client
  * components use this too, to hide what a role can't touch.
  */
-
-/** How whoever signs in with the master key is named on screen and in the activity log. */
-export const MASTER_NAME = "Supreme Leader";
 
 export const ADMIN_ROLES = ["admin", "volunteer", "viewer", "custom"] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
@@ -62,9 +58,9 @@ export const canSeeOverview = (who: Pick<AdminIdentity, "role" | "areas">) => ca
 
 /** Where an admin lands: the overview if they may see it, else their first area. */
 export function homeFor(who: Pick<AdminIdentity, "role" | "areas">): string {
-  if (canSeeOverview(who)) return ap("/admin");
+  if (canSeeOverview(who)) return "/admin";
   const first = ADMIN_AREAS.find((a) => can(who, a));
-  return first ? ap(`/admin/${first}`) : ap("/admin/login");
+  return first ? `/admin/${first}` : "/admin/login";
 }
 
 /** Only admins (and the master key) manage the admin list. */

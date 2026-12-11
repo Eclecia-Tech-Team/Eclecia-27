@@ -6,7 +6,6 @@ import type { TeamDetail } from "@/lib/admin/teams";
 import { disbandTeam, loadTeam, removeTeamMember, renameTeam } from "@/lib/admin/actions/teams";
 import { setTeamPayment } from "@/lib/admin/actions/registrations";
 import { Badge, Button, ConfirmButton, Copy, Drawer, Initial, Segmented, Tag, fmtDay, rupees, toast, useAction } from "./ui";
-import { ap } from "@/lib/admin/path";
 
 export interface TeamPerms {
   manage: boolean;
@@ -50,7 +49,7 @@ export function TeamDrawer({ id, onClose, perms, onOpenPerson }: { id: string | 
         t && (
           <>
             {perms.mail && (
-              <Link href={ap(`/admin/mail?to=team:${t.id}`)} className="adm-btn">
+              <Link href={`/admin/mail?to=team:${t.id}`} className="adm-btn">
                 Email team
               </Link>
             )}

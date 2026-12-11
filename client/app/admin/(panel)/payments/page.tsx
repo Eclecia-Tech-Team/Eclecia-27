@@ -3,7 +3,6 @@ import { can } from "@/lib/admin/access";
 import { listPayments } from "@/lib/admin/payments";
 import { PageHeader } from "@/components/admin/ui";
 import { PaymentsDesk } from "@/components/admin/PaymentsDesk";
-import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Payments" };
@@ -22,10 +21,10 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
         sub="Everything that has to be paid for: solo entries in paid events, and teams (the leader pays once, with their registration ID)."
         actions={
           <>
-            <a className="adm-btn" href={ap(`/api/admin/export/payments?format=xlsx${qs ? `&${qs}` : ""}`)}>
+            <a className="adm-btn" href={`/api/admin/export/payments?format=xlsx${qs ? `&${qs}` : ""}`}>
               Excel
             </a>
-            <a className="adm-btn" href={ap(`/api/admin/export/payments?format=csv${qs ? `&${qs}` : ""}`)}>
+            <a className="adm-btn" href={`/api/admin/export/payments?format=csv${qs ? `&${qs}` : ""}`}>
               CSV
             </a>
           </>

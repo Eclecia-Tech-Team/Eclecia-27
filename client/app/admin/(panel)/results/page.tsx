@@ -7,7 +7,6 @@ import { Board, Cell, RankList, Reading, Readings, Split } from "@/components/ad
 import { Badge, Empty, PageHeader } from "@/components/admin/ui";
 import { ResultsTable } from "@/components/admin/ResultsTable";
 import { num } from "@/lib/admin/format";
-import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Results" };
@@ -40,7 +39,7 @@ export default async function AdminResultsPage() {
           <div className="flex flex-col gap-1.5">
             <span className="text-[11.5px] text-parchment/58">Public results page</span>
             <Badge tone={settings.resultsPublic ? "ok" : "bad"}>{settings.resultsPublic ? "Visible to everyone" : "Hidden"}</Badge>
-            <Link href={ap("/admin/settings")} className="adm-link text-[12px]">
+            <Link href="/admin/settings" className="adm-link text-[12px]">
               Change in settings →
             </Link>
           </div>
