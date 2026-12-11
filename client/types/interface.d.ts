@@ -52,10 +52,13 @@ export interface IEvent {
   category: EventCategory;
   /** Short genre label shown in the atlas (e.g. "Filmmaking"). */
   kind?: string;
-  date: string;
-  time: string;
   duration: string;
   venue: string;
+  /** Fest day "2027-01-16" (IST); null until announced. */
+  scheduleDate?: string | null;
+  /** "14:30", 24-hour IST. */
+  startTime?: string | null;
+  endTime?: string | null;
   description: string;
   banner?: string | null;
   rules: string[];
@@ -86,8 +89,9 @@ export interface PublicEventProps {
   description: string;
   banner?: string | null;
   clubs: string[];
-  date: string;
-  time: string;
+  scheduleDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
   venue: string;
   isTeamEvent: boolean;
   minMembersPerTeam: number;
@@ -98,6 +102,7 @@ export interface PublicEventProps {
 
 export interface IRegistration {
   eventId: Types.ObjectId;
+  registrationCode?: string;
   isInTeam: boolean;
   teamId?: Types.ObjectId;
   participant: Types.ObjectId;
@@ -130,8 +135,9 @@ export interface RegiEventProps {
   eventName: string;
   category: EventCategory;
   banner?: string | null;
-  date: string;
-  time: string;
+  scheduleDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
   venue: string;
   minMembersPerTeam?: number;
   maxMembersPerTeam?: number;
@@ -140,6 +146,13 @@ export interface RegiEventProps {
 
 export interface Registration {
   _id: string;
+  registrationCode?: string;
+  /** False for team members: their leader pays. */
+  isPayer?: boolean;
+  /** Payment state: the team's for a team event, the entry's own otherwise (my-events). */
+  payment?: "pending" | "verified" | "failed";
+  /** Members a team still needs before it can pay (my-events); 0 when it can. */
+  membersShort?: number;
   eventId: RegiEventProps;
   isInTeam: boolean;
   participant: string;
@@ -161,6 +174,8 @@ export interface Team {
       };
   teamCode: string;
   teamName?: string;
+  /** The viewer's registration ID, sent only to the team leader (who pays with it). */
+  registrationCode?: string;
   paymentStatus?: "pending" | "completed" | "failed";
   team: (
     | string
@@ -245,8 +260,9 @@ export interface EventDetails {
   _id: string;
   eventName: string;
   category: string;
-  date: string;
-  time: string;
+  scheduleDate?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
   duration?: string;
   venue: string;
   description: string;

@@ -10,6 +10,7 @@ export interface ICampusAmbassador {
   ambassadorCode: string;
   status: "active" | "pending" | "suspended";
   referralCount: number;
+  adminNote?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -70,6 +71,13 @@ const campusAmbassadorSchema = new Schema<ICampusAmbassadorDocument>(
     referralCount: {
       type: Number,
       default: 0,
+    },
+    // Private note for the organisers (why suspended, reward promised, ...). Never shown to the ambassador.
+    adminNote: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
     },
   },
   { timestamps: true },

@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
 import { esc, getEmailLayout } from "./EmailLayout";
 
 interface CampusAmbassadorEmailProps {
@@ -5,6 +6,7 @@ interface CampusAmbassadorEmailProps {
   college: string;
   graduationYear: number;
   ambassadorCode: string;
+  whatsappLink?: string;
 }
 
 /**
@@ -16,13 +18,14 @@ export function getCampusAmbassadorEmailHtml({
   college,
   graduationYear,
   ambassadorCode,
+  whatsappLink,
 }: CampusAmbassadorEmailProps): string {
   const siteUrl = (
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.eclecia-hitk.in"
   ).replace(/\/+$/, "");
   const camUrl = `${siteUrl}/cam`;
-  const whatsappUrl =
-    "https://chat.whatsapp.com/IMeZAShfHRe3Kw14bwBRtN?s=sh&p=a&iam=2";
+  // Set in Admin → Settings; the default lives in lib/settings.ts.
+  const whatsappUrl = esc(whatsappLink || DEFAULT_SETTINGS.ambassadorWhatsappLink);
 
   const content = `
     <p style="margin: 0 0 16px; font-size: 16px; line-height: 26px; color: #ece4d2;">

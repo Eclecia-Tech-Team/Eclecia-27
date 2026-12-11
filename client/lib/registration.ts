@@ -7,6 +7,9 @@ import Team from "@/lib/models/Team";
 import User, { type IUserDocument } from "@/lib/models/User";
 import { eventLookup } from "@/lib/events";
 import { sendEventRegistrationEmail } from "@/lib/auth-mail";
+import generateCode from "@/lib/generateTeamID";
+import { whenText } from "@/constants/schedule";
+import { getSettings } from "@/lib/settings";
 
 /**
  * Error codes the event page understands. `code` drives the client's next step
@@ -39,7 +42,7 @@ export interface Registrant {
  */
 export async function loadRegistrant(eventId: string): Promise<Registrant | NextResponse> {
   // Same switch that hides the sign-in pages: nobody registers before launch.
-  if (!registrationLive()) return fail(400, "CLOSED", "Registrations haven't opened yet.");
+  if (!(await registrationLive())) return fail(400, "CLOSED", "Registrations are closed right now.");
   const session = await auth();
   if (!session?.user?.id) return fail(401, "UNAUTHENTICATED", "Sign in to register.");
 
@@ -64,7 +67,7 @@ export async function loadRegistrant(eventId: string): Promise<Registrant | Next
  * Seats left under `teamLimit`: counted as solo registrations for solo events
  * and as teams for team events (one team is one entry). Unlimited if unset.
  */
-export async function isEventFull(event: IEventDocument) {
+export async function isEventFull(event: Pick<IEventDocument, "teamLimit" | "isTeamEvent"> & { _id: unknown }) {
   if (!event.teamLimit) return false;
   const taken = event.isTeamEvent
     ? await Team.countDocuments({ eventId: event._id })
@@ -72,13 +75,38 @@ export async function isEventFull(event: IEventDocument) {
   return taken >= event.teamLimit;
 }
 
+export const newRegistrationCode = () => `REG-${generateCode()}`;
+
+/**
+ * Creates a registration with a fresh registration ID, retrying the rare
+ * collision on its unique index. Other duplicate-key errors (already registered) propagate.
+ */
+export async function createRegistration(data: Record<string, unknown>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await Registration.create({ ...data, registrationCode: newRegistrationCode() });
+    } catch (error) {
+      const dup = error as { code?: number; keyPattern?: Record<string, number> };
+      if (dup.code !== 11000 || !dup.keyPattern?.registrationCode || attempt >= 4) throw error;
+    }
+  }
+}
+
 /** Confirmation mail; never fails the registration it confirms. */
 export function confirmByMail(
   user: IUserDocument,
   event: IEventDocument,
+  registrationCode: string,
   team?: { teamName?: string; teamCode: string; isTeamLeader: boolean },
 ) {
+  const when = whenText(event);
   void sendEventRegistrationEmail(user.email, {
+    registrationCode,
+    eventSlug: event.slug,
+    minMembers: team ? event.minMembersPerTeam : undefined,
+    // Members don't pay; only solo registrants and leaders get the "use this to pay" line.
+    isPayer: !team || team.isTeamLeader,
+    isPaidEvent: event.isPaidEvent,
     participantName: user.fullName || user.username,
     eventName: event.eventName,
     category: event.category,
@@ -86,13 +114,17 @@ export function confirmByMail(
     teamCode: team?.teamCode,
     isTeamLeader: team?.isTeamLeader,
     venue: event.venue && event.venue !== "TBA" ? event.venue : undefined,
-    schedule: event.date && event.date !== "TBA" ? [event.date, event.time].filter(Boolean).join(", ") : undefined,
+    schedule: when.date ? `${when.date}, ${when.time ?? "time to be announced"}` : undefined,
   }).catch((err) => console.error("[registration] mail_failed", err));
 }
 
-/** Paid events have no payment gateway yet: entries start unverified, confirmed by the team later. */
-export const paymentNote = (event: IEventDocument) =>
-  event.isPaidEvent ? " Your entry is confirmed once the fee is paid; payment details are posted on the event page." : "";
+/** Paid entries start unverified; solo registrants and leaders pay with their registration ID. */
+export const paymentNote = (event: IEventDocument, code?: string) =>
+  !event.isPaidEvent
+    ? ""
+    : code
+      ? ` Pay the fee with your registration ID ${code}; your entry is confirmed once it's paid.`
+      : " Your team leader pays the fee; your entry is confirmed once it's paid.";
 
-/** Site-wide registration is live. */
-export const registrationLive = () => true;
+/** Site-wide registration switch (Admin → Settings), on top of each event's own isActive. */
+export const registrationLive = async () => (await getSettings()).registrationsOpen;

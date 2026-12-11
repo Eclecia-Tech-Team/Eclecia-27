@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
-import CampusAmbassador from "@/lib/models/CampusAmbassador";
-import { confirmByMail, fail, loadRegistrant, paymentNote } from "@/lib/registration";
+import { resolveReferral, syncReferralCounts } from "@/lib/referrals";
+import { confirmByMail, createRegistration, fail, loadRegistrant, paymentNote } from "@/lib/registration";
 
 /** Join an existing team of this event by its code. Body: `{ teamCode, refCode? }`. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,17 +24,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail(400, "BAD_CODE", "That code belongs to a team in a different event.");
     }
 
-    let validRefCode: string | undefined = undefined;
-    if (rawRefCode) {
-      const ambassadorExists = await CampusAmbassador.exists({ ambassadorCode: rawRefCode });
-      if (ambassadorExists) {
-        validRefCode = rawRefCode;
-        await CampusAmbassador.updateOne(
-          { ambassadorCode: rawRefCode },
-          { $inc: { referralCount: 1 } }
-        );
-      }
-    }
+    // Active ambassadors only, never your own code. Counted after the registration exists.
+    const validRefCode = await resolveReferral(rawRefCode, user._id);
 
     // Seat claimed atomically, so two people can't both take the last spot.
     const team = await Team.findOneAndUpdate(
@@ -45,8 +35,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
     if (!team) return fail(400, "TEAM_FULL", `This team is full (${event.maxMembersPerTeam} members max).`);
 
+    let registration;
     try {
-      await Registration.create({
+      registration = await createRegistration({
         eventId: event._id,
         participant: user._id,
         isInTeam: true,
@@ -59,12 +50,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       throw error;
     }
 
+    await syncReferralCounts([validRefCode]);
     const leader = await User.findById(team.teamLeader).select("fullName username").lean<{ fullName?: string; username: string }>();
-    confirmByMail(user, event, { teamName: team.teamName, teamCode: team.teamCode, isTeamLeader: false });
+    confirmByMail(user, event, registration.registrationCode, { teamName: team.teamName, teamCode: team.teamCode, isTeamLeader: false });
 
     return NextResponse.json(
       {
-        message: `You joined ${team.teamName ? `"${team.teamName}"` : "the team"}${leader ? `, led by ${leader.fullName || leader.username}` : ""}.${paymentNote(event)}`,
+        message: `You joined ${team.teamName ? `"${team.teamName}"` : "the team"}${leader ? `, led by ${leader.fullName || leader.username}` : ""}.${team.paymentStatus === "completed" ? "" : paymentNote(event)}`,
+        registrationCode: registration.registrationCode,
       },
       { status: 201 },
     );

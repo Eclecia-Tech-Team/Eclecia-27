@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { atlasArt } from "@/constants/events";
+import { whenText } from "@/constants/schedule";
 import connect from "@/lib/mongoose";
 import Event from "@/lib/models/Events";
 import EventNotice, { type IEventNotice } from "@/lib/models/EventNotice";
@@ -8,7 +9,7 @@ import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
 import { eventLookup, getAtlasCategories } from "@/lib/events";
-import { registrationLive } from "@/lib/registration";
+import { isEventFull, registrationLive } from "@/lib/registration";
 import type { IEvent } from "@/types/interface";
 
 /** Everything the event page renders, as plain serialisable data. */
@@ -31,6 +32,8 @@ export interface EventPageData {
     maxMembers: number;
     isActive: boolean;
     isPaidEvent: boolean;
+    /** The registration cap is reached: no new solo entries / no new teams (joining a team still works). */
+    full: boolean;
     fees: number;
     prizePool: string;
     doc: string;
@@ -52,7 +55,7 @@ export interface EventPageData {
   viewer: {
     signedIn: boolean;
     profileComplete: boolean;
-    registration: { id: string; verified: boolean; isInTeam: boolean } | null;
+    registration: { id: string; code: string; verified: boolean; isInTeam: boolean } | null;
     team: {
       id: string;
       code: string;
@@ -79,7 +82,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
   if (!record) return null;
 
   const now = new Date();
-  const [categories, noticeDocs, viewer, result] = await Promise.all([
+  const [categories, noticeDocs, viewer, result, siteOpen, full] = await Promise.all([
     getAtlasCategories(),
     EventNotice.find({
       $and: [
@@ -92,10 +95,13 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
       .lean<(IEventNotice & { _id: { toString(): string } })[]>(),
     userId ? loadViewer(record, userId) : null,
     EventResult.findOne({ eventId: record._id, isPublished: true }).select("entries").lean<{ entries: IResultEntry[] } | null>(),
+    registrationLive(),
+    isEventFull(record),
   ]);
 
   const category = categories.find((c) => c.name === record.category) ?? null;
   const slug = record.slug;
+  const when = whenText(record);
 
   return {
     event: {
@@ -104,8 +110,8 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
       name: record.eventName,
       kind: record.kind ?? "",
       description: record.description,
-      date: record.date,
-      time: record.time,
+      date: when.date ?? "TBA",
+      time: when.time ?? "TBA",
       duration: record.duration,
       venue: record.venue,
       rules: record.rules ?? [],
@@ -115,8 +121,9 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
       minMembers: record.minMembersPerTeam ?? 1,
       maxMembers: record.maxMembersPerTeam ?? 1,
       // Closed everywhere until the site-wide switch is on.
-      isActive: record.isActive && registrationLive(),
+      isActive: record.isActive && siteOpen,
       isPaidEvent: record.isPaidEvent,
+      full,
       fees: record.fees ?? 0,
       prizePool: record.prizePool ?? "TBD",
       doc: record.doc ?? "",
@@ -139,7 +146,7 @@ export async function getEventPage(id: string, userId?: string): Promise<EventPa
     })),
     results: result?.entries.length
       ? result.entries.map((e) => ({
-          place: PLACE_LABEL[e.place] ?? e.place,
+          place: e.label || (PLACE_LABEL[e.place] ?? e.place),
           teamName: e.teamName ?? "",
           names: e.names ?? [],
           note: e.note ?? "",
@@ -155,8 +162,8 @@ async function loadViewer(record: EventRecord, userId: string): Promise<EventPag
   const [user, registration] = await Promise.all([
     User.findById(userId).select("isProfileComplete").lean<{ isProfileComplete?: boolean } | null>(),
     Registration.findOne({ eventId: record._id, participant: userId })
-      .select("_id verified isInTeam teamId")
-      .lean<{ _id: { toString(): string }; verified: boolean; isInTeam: boolean; teamId?: unknown } | null>(),
+      .select("_id registrationCode verified isInTeam teamId")
+      .lean<{ _id: { toString(): string }; registrationCode?: string; verified: boolean; isInTeam: boolean; teamId?: unknown } | null>(),
   ]);
   if (!user) return { signedIn: false, profileComplete: false, registration: null, team: null };
 
@@ -189,7 +196,12 @@ async function loadViewer(record: EventRecord, userId: string): Promise<EventPag
     signedIn: true,
     profileComplete: Boolean(user.isProfileComplete),
     registration: registration
-      ? { id: registration._id.toString(), verified: registration.verified, isInTeam: registration.isInTeam }
+      ? {
+          id: registration._id.toString(),
+          code: registration.registrationCode ?? "",
+          verified: registration.verified,
+          isInTeam: registration.isInTeam,
+        }
       : null,
     team,
   };

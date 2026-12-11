@@ -43,3 +43,6 @@ next-env.d.ts
 #unused files
 **/src
 **/unused
+# local test copy and end-to-end suite (not for the repo)
+/scripts/seed-test.ts
+/tests/

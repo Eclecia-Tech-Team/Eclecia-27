@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSettings } from "@/lib/settings";
 import { auth } from "@/auth";
 import connect from "@/lib/mongoose";
 import User, { IUserDocument } from "@/lib/models/User";
@@ -99,6 +100,10 @@ export async function POST(req: Request) {
     }
 
     await connect();
+    const settings = await getSettings();
+    if (!settings.ambassadorProgramOpen) {
+      return NextResponse.json({ error: "Ambassador applications are closed right now." }, { status: 403 });
+    }
 
     // Check if already registered
     const alreadyRegistered = await CampusAmbassador.findOne({
@@ -189,7 +194,7 @@ export async function POST(req: Request) {
       college: resolvedCollege,
       graduationYear: parsedYear,
       ambassadorCode,
-      status: "active",
+      status: settings.ambassadorAutoApprove ? "active" : "pending",
       referralCount: 0,
     });
 
@@ -200,6 +205,7 @@ export async function POST(req: Request) {
           name: resolvedName,
           college: resolvedCollege,
           graduationYear: parsedYear,
+          whatsappLink: settings.ambassadorWhatsappLink,
           ambassadorCode,
         });
       } catch (mailErr) {

@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { syncReferralCounts } from "@/lib/referrals";
 import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import connect from "@/lib/mongoose";
@@ -71,6 +72,7 @@ export async function PATCH(
       teamId: id,
       participant: memberId,
     });
+    await syncReferralCounts([registration.referredByCode]);
 
     return NextResponse.json(
       { message: "Member removed and registration cancelled successfully" },

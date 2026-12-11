@@ -2,17 +2,21 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
-import { EVENT_CATEGORIES } from "@/constants/event-categories";
+import { EVENT_CATEGORIES, categoryLabel } from "@/constants/event-categories";
+import { FEST_DAYS, durationLabel, minutesOf } from "@/constants/schedule";
 import { slugify, type EventInput } from "@/lib/admin/event-input";
 import { deleteEvent, saveEvent } from "@/lib/admin/actions/events";
 import { Button, ConfirmButton, Field, PageHeader, SwitchRow, toast, useAction } from "./ui";
 import { RulesEditor } from "./RulesEditor";
+import { useAdminHref } from "./base";
+import { Select } from "./Select";
 
-type Props = { id: string | null; initial: EventInput; registrations: number; writable: boolean };
+type Props = { id: string | null; initial: EventInput; registrations: number; writable: boolean; venueSuggestions?: string[] };
 
-export function EventEditor({ id, initial, registrations, writable }: Props) {
+export function EventEditor({ id, initial, registrations, writable, venueSuggestions = [] }: Props) {
+  const ah = useAdminHref();
   const router = useRouter();
   const { run, pending } = useAction();
   const [e, setE] = useState<EventInput>(initial);
@@ -37,7 +41,7 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
       success: id ? "Saved" : "Event created",
       onOk: (r) => {
         setSaved(e);
-        if (!id) router.replace(`/admin/events/${r.id}`);
+        if (!id) router.replace(`${ah()}/events/${r.id}`);
       },
     });
 
@@ -49,7 +53,7 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
       }}
       className="pb-28"
     >
-      <Link href="/admin/events" className="adm-label hover:text-gold">
+      <Link href={ah("/events")} className="adm-label hover:text-gold">
         ← Events
       </Link>
       <div className="mt-3">
@@ -96,14 +100,10 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="World">
-              <select className="adm-input" value={e.category} onChange={(ev) => set("category", ev.target.value as EventInput["category"])}>
-                {EVENT_CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
+            <Field label="Category">
+              <Select value={e.category} onChange={(v) => set("category", v as EventInput["category"])} options={EVENT_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))} ariaLabel="Category" />
             </Field>
-            <Field label="Kind" hint="e.g. Solo Singing, Street Play">
+            <Field label="Type of event" hint="What it is in plain words, e.g. Solo Singing, Street Play">
               <input className="adm-input" value={e.kind} maxLength={60} onChange={(ev) => set("kind", ev.target.value)} />
             </Field>
           </div>
@@ -121,22 +121,7 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
         </Card>
 
         <div className="flex flex-col gap-6">
-          <Card title="When and where">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Date" hint="e.g. 16 January 2027">
-                <input className="adm-input" value={e.date === "TBA" ? "" : e.date} placeholder="TBA" onChange={(ev) => set("date", ev.target.value)} />
-              </Field>
-              <Field label="Time" hint="e.g. 11:00 AM">
-                <input className="adm-input" value={e.time === "TBA" ? "" : e.time} placeholder="TBA" onChange={(ev) => set("time", ev.target.value)} />
-              </Field>
-              <Field label="Duration" hint="e.g. 3 hours">
-                <input className="adm-input" value={e.duration === "TBA" ? "" : e.duration} placeholder="TBA" onChange={(ev) => set("duration", ev.target.value)} />
-              </Field>
-              <Field label="Venue">
-                <input className="adm-input" value={e.venue === "TBA" ? "" : e.venue} placeholder="TBA" onChange={(ev) => set("venue", ev.target.value)} />
-              </Field>
-            </div>
-          </Card>
+          <WhenAndWhere e={e} setE={setE} venueSuggestions={venueSuggestions} />
 
           <Card title="Registration">
             <SwitchRow label="Registrations open" hint="Closed events show “Opening soon”." checked={e.isActive} onChange={(v) => set("isActive", v)} />
@@ -256,7 +241,7 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
                 refresh: false,
                 onOk: () => {
                   toast("Event deleted");
-                  router.replace("/admin/events");
+                  router.replace(ah("/events"));
                 },
               })
             }
@@ -267,7 +252,7 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
       )}
 
       {writable && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/20 bg-[#060709]/95 backdrop-blur lg:left-[220px]">
+        <div className="adm-savebar fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-[#050507]">
           <div className="flex items-center justify-end gap-3 px-4 py-3 sm:px-6 lg:px-10">
             <span className="mr-auto text-[13px] text-parchment/50">{dirty ? "Unsaved changes" : id ? "All changes saved" : ""}</span>
             {dirty && id && (
@@ -282,6 +267,78 @@ export function EventEditor({ id, initial, registrations, writable }: Props) {
         </div>
       )}
     </form>
+  );
+}
+
+const known = (v: string) => Boolean(v) && v !== "TBA";
+
+/**
+ * Structured schedule: a fest day, start/end in fest time (IST) and a typed
+ * venue. Day and time text is built from these when read (whenText).
+ */
+function WhenAndWhere({
+  e,
+  setE,
+  venueSuggestions,
+}: {
+  e: EventInput;
+  setE: Dispatch<SetStateAction<EventInput>>;
+  venueSuggestions: string[];
+}) {
+  const patch = (p: Partial<EventInput>) => setE((cur) => ({ ...cur, ...p }));
+  const length = e.startTime && e.endTime ? minutesOf(e.endTime) - minutesOf(e.startTime) : null;
+
+  return (
+    <Card title="When and where">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Day" hint="Fest time (IST).">
+          <Select
+            value={e.scheduleDate}
+            ariaLabel="Day"
+            onChange={(day) => patch(day ? { scheduleDate: day } : { scheduleDate: "", startTime: "", endTime: "" })}
+            options={[{ value: "", label: "To be announced" }, ...FEST_DAYS.map((d) => ({ value: d.date, label: `${d.weekday}, ${d.day} January` }))]}
+          />
+        </Field>
+        <Field label="Venue" hint="Type it the way it should appear. Venues used on other events are suggested.">
+          <input
+            className="adm-input"
+            list="venue-suggestions"
+            value={known(e.venue) ? e.venue : ""}
+            placeholder="TBA"
+            maxLength={120}
+            onChange={(ev) => patch({ venue: ev.target.value })}
+          />
+          <datalist id="venue-suggestions">
+            {venueSuggestions.map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Starts" hint={e.scheduleDate ? "Leave empty if the time isn't fixed yet." : "Pick the day first."}>
+          <input
+            type="time"
+            className="adm-input [color-scheme:dark]"
+            value={e.startTime}
+            disabled={!e.scheduleDate}
+            onChange={(ev) => patch(ev.target.value ? { startTime: ev.target.value } : { startTime: "", endTime: "" })}
+          />
+        </Field>
+        <Field label="Ends" hint={length !== null && length > 0 ? durationLabel(length) : "Optional."}>
+          <input
+            type="time"
+            className="adm-input [color-scheme:dark]"
+            value={e.endTime}
+            disabled={!e.startTime}
+            onChange={(ev) => patch({ endTime: ev.target.value })}
+          />
+        </Field>
+        {!e.endTime && (
+          <Field label="Duration" hint="e.g. 3 hours. Worked out for you once there's an end time." className="sm:col-span-2">
+            <input className="adm-input" value={known(e.duration) ? e.duration : ""} placeholder="TBA" onChange={(ev) => patch({ duration: ev.target.value })} />
+          </Field>
+        )}
+      </div>
+    </Card>
   );
 }
 

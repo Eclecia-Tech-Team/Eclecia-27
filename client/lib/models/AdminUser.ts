@@ -1,6 +1,6 @@
 import mongoose, { Schema, model, models } from "mongoose";
 import bcrypt from "bcryptjs";
-import { ADMIN_AREAS, ADMIN_ROLES, type AdminArea, type AdminRole } from "@/lib/admin/access";
+import { ADMIN_AREAS, ADMIN_ROLES, LEGACY_ROLES, type AdminArea, type AdminRole } from "@/lib/admin/access";
 
 /**
  * Panel accounts. Separate from festival users on purpose: an admin invite
@@ -10,8 +10,10 @@ export interface IAdminUser {
   _id: mongoose.Types.ObjectId;
   email: string;
   role: AdminRole;
-  /** Only used by the "custom" role. */
+  /** Left over from the old "custom" role; no longer read. */
   areas: AdminArea[];
+  /** Event POC: the events they look after (Event ids). */
+  events: string[];
   invitedBy: string;
   passwordHash: string | null;
   passwordSetAt: Date | null;
@@ -30,8 +32,10 @@ export interface IAdminUserDocument extends Omit<IAdminUser, "_id">, mongoose.Do
 const adminUserSchema = new Schema<IAdminUserDocument>(
   {
     email: { type: String, required: true, unique: true, trim: true, lowercase: true },
-    role: { type: String, enum: ADMIN_ROLES, required: true },
+    // Old role values stay valid so existing accounts still load; access.ts reads them as their replacement.
+    role: { type: String, enum: [...ADMIN_ROLES, ...Object.keys(LEGACY_ROLES)], required: true },
     areas: { type: [String], enum: ADMIN_AREAS, default: [] },
+    events: { type: [String], default: [] },
     invitedBy: { type: String, required: true, trim: true, lowercase: true },
     passwordHash: { type: String, default: null },
     passwordSetAt: { type: Date, default: null },

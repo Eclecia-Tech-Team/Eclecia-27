@@ -1,7 +1,7 @@
 # Eclecia'27: project handoff
 
 Everything someone needs to pick this project up: what it is, how it runs, what's done, what changed, and what's still open.
-Last updated **22 Nov 2026**, branch `wip-events-and-profile`.
+Last updated **10 Dec 2026**, branch `feat/admin-v2`.
 
 Related docs: [DESIGN.md](DESIGN.md) (landing concept and choreography), [client/README.md](client/README.md) (scene config, asset pipeline), [tasks/lessons.md](tasks/lessons.md) (mistakes not to repeat).
 
@@ -61,9 +61,10 @@ Scripts (`client/package.json`):
 | `RESEND_API_KEY`, `MAIL_FROM` | yes in prod | `MAIL_FROM` must be on a domain verified in Resend |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | optional | hides "Continue with Google" when empty |
 | `AUTH_TRUST_HOST=true` | self-hosting | outside Vercel |
-| `NEXT_PUBLIC_ENABLE_REGISTRATION` | flag | `true` opens `/login`, `/register` **and** event registration. Off: auth pages show "coming soon", event pages say "Opening soon", register APIs refuse. |
+| `NEXT_PUBLIC_ENABLE_REGISTRATION` | unused | no longer read by any code. Registration is switched in **Admin → Settings**. Safe to delete from the environment. |
 | `NEXT_PUBLIC_ENABLE_LOADER` | flag | opening loader on `/` (first visit per tab) |
 | `NEXT_PUBLIC_DATES_REVEALED` | flag | landing shows dates |
+| `ANTHROPIC_API_KEY` | optional | turns on "Draft with AI" in the mail desk. Billed per use by Anthropic. |
 | `ADMIN_MASTER_KEY` | optional | break-glass panel sign-in (for the very first invite). Long and random. Remove once real admins exist. |
 | `ADMIN_SESSION_SECRET` | optional | separate signing secret for panel cookies |
 
@@ -74,9 +75,10 @@ app/
   page.tsx                 landing (scroll scene; config in constants/scene.config.ts)
   events/page.tsx          events atlas (desktop engine + mobile atlas)
   events/[id]/page.tsx     one event (id = slug or Mongo id)
-  (auth)/login, register   participant auth (gated by NEXT_PUBLIC_ENABLE_REGISTRATION)
+  (auth)/login, register   participant auth 
   profile/                 participant profile: details, avatar, my events, my teams, pass QR
-  sponsors, team, schedule, our-tale   (schedule/team/our-tale are "coming soon")
+  sponsors, team, our-tale   (team/our-tale are "coming soon")
+  schedule/                day-wise programme from the structured schedule fields (lib/schedule.ts, components/schedule/)
   admin/login              panel sign-in
   admin/(panel)/…          panel pages (layout checks the session)
   api/auth/*               register, OTP verify/resend, signin-check, forgot/reset password, NextAuth
@@ -106,7 +108,7 @@ scripts/                   seed-events, seed-categories, add-admin, post-notice
 
 | Collection | Model | Notes |
 |---|---|---|
-| `events` | `Events.ts` | `slug` (unique, URL), `eventName` (3–30, unique), `category` (one of the seven world names, see `constants/event-categories.ts`), `kind`, description, date/time/duration/venue (strings, "TBA" allowed), `rules: string[]` (**10–12 per event, often multi-line**), clubs, pocs, team sizes, `teamLimit`, paid/fees, prizePool, `isActive` (registration open), food settings, `banner` (artwork URL). |
+| `events` | `Events.ts` | `slug` (unique, URL), `eventName` (3–30, unique), `category` (one of the seven world names, see `constants/event-categories.ts`), `kind`, description, `scheduleDate` ("2027-01-16"), `startTime`/`endTime` ("14:30", fest time IST), `venue` (free text; the schedule lists venues busiest first), `duration` (display string derived on save); day/time text is built from the structured fields when read (`whenText` in `constants/schedule.ts`), `rules: string[]` (**10–12 per event, often multi-line**), clubs, pocs, team sizes, `teamLimit`, paid/fees, prizePool, `isActive` (registration open), food settings, `banner` (artwork URL). |
 | `atlascategories` | `AtlasCategory.ts` | world copy (name, kind, line, image) |
 | `users` | `User.ts` | participants. `roles: string[]` exists but is unused (staff are in `adminusers`). Profile complete = username, email, fullName, phone, college, stream. |
 | `registrations` | `Registrations.ts` | one per person per event (unique index `{eventId, participant}`). `verified` (free = true at once; paid = after payment), `checkedIn`, `checkedInAt`, `checkedInBy` (AdminUser) + `checkedInByEmail`, `foodServedCount`, `lastFoodServedAt`, `teamId`. |
@@ -139,32 +141,44 @@ Hero with art, facts grid, **Results** (once published), **Notices**, **Rules** 
 ### Festival pass
 Profile → "Pass QR": a signed `eclecia-profile:<userId>:<hmac>` payload drawn as an SVG on the device (no third-party QR service). Scanned at the gate.
 
-### Admin panel (`/admin`)
-Sign-in: email + password, then a 6-digit emailed code. Invited people choose their password on first sign-in (saved only after the code checks out).
+### Admin panel (`/admin`), v2
+Sign-in: email + password, then a 6-digit emailed code. Invited people choose their password on first sign-in (saved only after the code checks out). The panel is installable on a phone (manifest + service worker under `/admin`), and `⌘K` / the search box finds any event, person, team, registration ID or ambassador.
 
 | Screen | Does |
 |---|---|
-| Overview | accounts, registrations, verified %, checked in, teams, 14-day sign-ups/registrations, registrations per event |
-| Events | list with open/close switch; editor for every field, rules editor (reorder, paste a numbered list), coordinators, artwork preview, food; delete (only when closed and empty) |
+| Overview | headline counts and money (collected / outstanding), 30-day accounts vs registrations chart, "needs attention" list, events by registrations with confirmed and checked-in, registrations by world, sign-in mix, latest registrations, recent activity |
+| Events | summary strip, filters, sortable columns, capacity meter, open/close switch, select + bulk open/close, duplicate, editor for every field (rules, coordinators, artwork, schedule, food), delete (only when closed and empty) |
 | Notices | per event or fest-wide; info/update/important; pin; auto-hide date |
-| Registrations | filter by event/status, search (name, email, phone, team code), verify (solo), team payment (paid teams; verifies all members, needs min team size), check-in, food count, CSV export |
-| Participants | search, complete/incomplete filter, fix profile typos |
-| Check-in | phone-first QR scanner (camera), Entry / Food modes, live "N of M verified are in", Undo, "No pass? find by name/email/phone" |
-| Results | podium per event (picks registered teams/people), draft or publish → shows on event page |
-| Mail | audience = one event's registrants (verified only or all) / incomplete profiles / every account / pasted emails; `{{name}} {{event}} {{team}} {{teamCode}}`; live preview; confirm with count |
-| Admins | invite, change role, reset password (also signs them out), remove; **Recent activity** log |
+| Results | podium per event: place or a custom award name, any order (the site shows that order), draft or publish. Public page at `/results` (switch in Settings) |
+| Registrations | **People** view and **Teams** view; filter by event, status, solo/team, referred, team state (below minimum, unpaid…); select + bulk confirm / email; click a person or team for the detail panel; Excel (one tab per event) and CSV |
+| Payments | everything that must be paid: solo entries in paid events and teams. Mark paid singly or in bulk, or **paste the `REG-` IDs** the payment provider reports and confirm them in one go (the leader's ID pays the team) |
+| Participants | totals strip, search, filters (incomplete, unregistered, unverified, Google), sortable, select + email, export |
+| Ambassadors | leaderboard ranked by confirmed referrals (counted live from registrations), approve / suspend (bulk), edit + private note, who-they-brought-in, recount, remove, export |
+| Check-in | phone-first QR scanner, Entry / Food modes, flip camera, torch (where the phone allows), sound, session scan history, Undo, manual lookup |
+| Mail | audiences: an event (all / confirmed / unpaid / checked in / absent / leaders), ambassadors, every account, incomplete, unregistered, organisers, typed addresses, or people picked in any list. Placeholders `{{name}} {{firstName}} {{college}} {{event}} {{regId}} {{team}} {{teamCode}} {{code}} {{referrals}}`; headings, bullets, links, buttons; preview as a real recipient; send yourself a test; templates; send log; optional AI draft |
+| Admins | invite, change role, reset password, remove |
+| Activity | searchable log of every action, filter by person |
+| Settings | registration open site-wide, results page public, ambassador sign-ups open, auto-approve ambassadors, WhatsApp group link; shows what is connected |
+
+**Person panel** (from any list): profile, ambassador status, every registration with confirm / check-in switches, cancel a solo registration, edit details, email, call. **Team panel**: members, payment status, rename, remove a member, disband, email the team.
+
+Site settings live in Mongo (`SiteSetting`, read through `lib/settings.ts` with a 20 s cache). `NEXT_PUBLIC_ENABLE_REGISTRATION` is no longer read: the Settings switch replaces it.
+
+Referrals: `lib/referrals.ts` accepts a code only from an **active** ambassador and never the registrant's own; the stored `referralCount` is rewritten from real registrations on every register / leave / cancel.
+
+AI drafting needs `ANTHROPIC_API_KEY` (optional; the button is hidden without it). It uses the official SDK in `lib/admin/actions/mail-ai.ts`.
 
 Roles (`lib/admin/access.ts`):
 
 | Role | Can |
 |---|---|
-| admin | everything, including managing admins |
+| admin | everything, including admins, activity and settings |
 | volunteer | check-in desk only |
 | viewer | read everything except mail and check-in; change nothing |
-| custom | full control of the picked areas (events, notices, registrations, checkin, participants, mail, results) |
+| custom | full control of the picked areas (events, notices, registrations, payments, checkin, participants, ambassadors, mail, results) |
 | master (key) | like admin; meant only for the first invite |
 
-Every server action re-checks the role on the server (`guard()` in `lib/admin/session.ts`); the UI only hides what a role can't do.
+Every server action re-checks the role on the server (`guard()` / `guardAny()` in `lib/admin/session.ts`); the UI only hides what a role can't do. Exports are role-checked and logged.
 
 ### Panel security model
 - Cookie `ecl_admin`: HMAC-SHA256, HttpOnly, SameSite=Strict, Secure in prod, 12 h. Holds `{id, sessionVersion}`. The admin is re-read from Mongo on every request, so role changes and removal apply at once. Sign-out and password reset bump `sessionVersion` (kills every device). Master-key sessions are tied to the key (rotating it ends them).
@@ -173,6 +187,15 @@ Every server action re-checks the role on the server (`guard()` in `lib/admin/se
 - Emails escape every name/title; mail placeholders can't inject HTML. CSV export neutralises formulas.
 
 ## 7. Changelog
+
+### Branch `feat/admin-v2`: the control room rebuilt (10 Dec 2026), not yet committed
+- New look for the whole panel (`styles/admin.css`, `components/admin/ui.tsx`): Cormorant headings and figures, Geist body, mono labels, foil hairlines, dense tables, drawers, command palette, toasts.
+- New screens: Payments, Ambassadors, Activity, Settings, public `/results`. Rebuilt: Overview, Events, Registrations (+ Teams view), Participants, Mail, Results list. Upgraded: Check-in, Result editor.
+- New data: `SiteSetting`, `MailTemplate`, `MailLog` models; `adminNote` on ambassadors; `label` on result entries; index on `referredByCode`.
+- Fixed along the way: referral counts drifted (never decremented, counted suspended ambassadors, allowed self-referral); the registration on/off env var was dead; ambassador sign-up ignored programme state; exports had no trace in the activity log.
+- New packages: `fflate` (Excel files), `@anthropic-ai/sdk` (optional AI draft), `lucide-react` icons already present.
+- Tested on a throwaway local Mongo with mail disabled: all 14 screens at desktop and phone width, bulk confirm, pasted payment IDs, person / team / ambassador panels, settings switch hiding `/results`, all ten exports (Excel opened and checked), mail compose → template → send, search, activity log. Lint, typecheck and production build clean.
+- **Not tested**: real email delivery, the AI draft against the live API (no key in the test setup), torch and camera flip on a real phone, installing the panel on a real phone.
 
 ### This branch, `wip-events-and-profile`: profile, pass, header, auth redesign (22 Nov 2026)
 - **Profile** rebuilt: festival pass (foil card, tear-off stub with QR) + editorial details with completion meter; ruled Events / Teams lists; restyled dialogs. `?tab=events|teams` opens a tab.
@@ -248,11 +271,11 @@ Ordered by how much they'd hurt.
 7. **Atlas cache is per server instance** (≤ 60 s staleness after admin edits on other instances).
 8. **Participant-side audit** (from the earlier work, not re-audited in depth here): participant OTP routes share one OTP slot per email+device between "verify" and "reset" flows; `api/events/*` routes are no longer called by the frontend and can be removed once nothing external depends on them.
 9. **Lint warnings**: `<img>` instead of `next/image` and one hooks-deps warning in profile code (harmless, cosmetic).
-10. **Content gaps**: `/schedule`, `/team`, `/our-tale` are "coming soon"; most events have date/venue "TBA", no rules yet; root `README.md` route table is outdated (this file is current).
+10. **Content gaps**: `/team`, `/our-tale` are "coming soon"; most events have date/venue "TBA", no rules yet; root `README.md` route table is outdated (this file is current).
 
 ## 10. Fest-day runbook
 
-1. Before: set `NEXT_PUBLIC_ENABLE_REGISTRATION=true`, open events in **Admin → Events**, post notices. Remove `ADMIN_MASTER_KEY` once admins exist.
+1. Before: turn on **Admin → Settings → Registration is open**, open events in **Admin → Events**, post notices. Remove `ADMIN_MASTER_KEY` once admins exist.
 2. Invite desk volunteers as **Volunteer** (Admins → Invite). They sign in on their phone at `/admin/login` and land on Check-in.
 3. Desk: pick event → Start scanning → participant opens Profile → Pass QR. Green = in. Amber = already in. Red = not registered / not verified / food limit. Wrong scan → Undo. No phone → "No pass? find them by name".
 4. Payments at the counter: **Registrations** → filter event → set team payment "Paid" (teams) or switch Verified (solo).

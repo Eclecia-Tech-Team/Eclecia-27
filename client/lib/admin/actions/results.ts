@@ -18,6 +18,7 @@ const resultInput = z.object({
         teamId: z.string().regex(/^[a-f\d]{24}$/i).nullable().default(null),
         names: z.array(z.string().trim().max(80)).max(30),
         note: z.string().trim().max(200).default(""),
+        label: z.string().trim().max(60).default(""),
       }),
     )
     .max(20),
@@ -36,9 +37,8 @@ export async function saveResult(eventId: string, input: ResultInput): Promise<A
 
   const entries = parsed.data.entries
     .map((e) => ({ ...e, names: e.names.filter(Boolean), teamId: e.teamId ?? undefined }))
-    .filter((e) => e.names.length || e.teamName)
-    // Podium order regardless of the order they were typed in.
-    .sort((a, b) => RESULT_PLACES.indexOf(a.place) - RESULT_PLACES.indexOf(b.place));
+    // Kept in the order the editor arranged them: that is the order the site shows.
+    .filter((e) => e.names.length || e.teamName);
   if (parsed.data.isPublished && !entries.length) return { ok: false, error: "Add at least one winner before publishing." };
 
   await connect();

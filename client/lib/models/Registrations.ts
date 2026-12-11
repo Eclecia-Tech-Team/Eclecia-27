@@ -12,6 +12,13 @@ const registrationSchema = new Schema(
       ref: "Event",
       required: true,
     },
+    // Public registration ID (REG-XXXXXXXX): what solo registrants and team leaders enter at the payment provider.
+    // Sparse until scripts/backfill-registration-codes.ts has run on older entries.
+    registrationCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     isInTeam: {
       type: Boolean,
       required: true,
@@ -63,6 +70,9 @@ const registrationSchema = new Schema(
   },
   { timestamps: true }
 );
+
+// Referral lookups (ambassador counts, "who did they bring in").
+registrationSchema.index({ referredByCode: 1 }, { sparse: true });
 
 // One entry per person per event; also the guard against double-submits.
 registrationSchema.index({ eventId: 1, participant: 1 }, { unique: true });

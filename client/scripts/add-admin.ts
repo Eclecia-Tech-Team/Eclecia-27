@@ -5,7 +5,7 @@
  *   bun run admin:add helper@example.com volunteer
  *   bun run admin:add --list
  *
- * They sign in at /admin/login with that email and choose a password; an
+ * They sign in at /<ADMIN_PATH>/login with that email and choose a password; an
  * emailed code confirms it's them.
  */
 import mongoose from "mongoose";
@@ -27,15 +27,15 @@ try {
   } else {
     const email = arg.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error(`"${arg}" isn't an email address`);
-    if (!isAdminRole(roleArg) || roleArg === "custom") throw new Error(`Role must be one of: admin, volunteer, viewer (custom roles: use the panel)`);
+    if (!isAdminRole(roleArg) || roleArg === "event_poc") throw new Error(`Role must be one of: admin, fest_poc, volunteer (Event POCs need events: use the panel)`);
     const existing = await AdminUser.findOne({ email });
     if (existing) {
       existing.role = roleArg;
       await existing.save();
       console.log(`Updated ${email} → ${roleArg}`);
     } else {
-      await AdminUser.create({ email, role: roleArg, areas: [], invitedBy: "cli" });
-      console.log(`Added ${email} as ${roleArg}. They sign in at /admin/login.`);
+      await AdminUser.create({ email, role: roleArg, events: [], invitedBy: "cli" });
+      console.log(`Added ${email} as ${roleArg}. They sign in at /${(process.env.ADMIN_PATH ?? "<ADMIN_PATH>").replace(/^\/+|\/+$/g, "")}/login.`);
     }
   }
 } finally {

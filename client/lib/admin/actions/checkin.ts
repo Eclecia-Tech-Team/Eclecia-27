@@ -9,6 +9,7 @@ import User from "@/lib/models/User";
 import { parseAndVerifyProfileQrPayload } from "@/lib/qr-token";
 import { guard } from "@/lib/admin/session";
 import { audit } from "@/lib/admin/audit";
+import type { AdminIdentity } from "@/lib/admin/access";
 
 /** Two packets for the same person need at least this long between them. */
 const FOOD_GAP_MS = 2 * 60 * 60 * 1000;
@@ -35,9 +36,27 @@ const timeIST = (d: Date) =>
  * write is a conditional update, so two desks scanning the same pass at once
  * can't both admit or both hand out food.
  */
+/**
+ * One scan at the desk. Every outcome is written to the activity log, refused
+ * ones included, so a gate dispute can be traced: who scanned whom, when, and
+ * what the desk said.
+ */
 export async function checkIn(input: { eventId: string; qr: string; action: "entry" | "food" }): Promise<CheckInResult> {
   const g = await guard("checkin", true);
   if (!g.ok) return { status: "error", message: g.error };
+  const r = await scan(input, g.admin);
+  if (isId(input.eventId)) {
+    await connect();
+    const ev = await Event.findById(input.eventId).select("eventName").lean<{ eventName: string }>();
+    const what = input.action === "food" ? "food" : "check-in";
+    const verdict = r.status === "success" ? (input.action === "food" ? "food packet given" : "checked in") : r.status === "warning" ? `${what} repeated` : `${what} refused`;
+    await audit(g.admin, `desk: ${verdict}`, `${r.name ?? "unknown pass"} @ ${ev?.eventName ?? "?"}`, [r.team ? `team ${r.team}` : "", r.status === "success" ? "" : r.message].filter(Boolean).join(" · "));
+  }
+  return r;
+}
+
+async function scan(input: { eventId: string; qr: string; action: "entry" | "food" }, admin: AdminIdentity): Promise<CheckInResult> {
+  const g = { ok: true as const, admin };
   if (!isId(input.eventId) || (input.action !== "entry" && input.action !== "food")) {
     return { status: "error", message: "Pick an event first." };
   }
@@ -72,7 +91,13 @@ export async function checkIn(input: { eventId: string; qr: string; action: "ent
   };
 
   if (!reg) return { ...who, status: "denied", message: `${name} isn't registered for ${event.eventName}.` };
-  if (!reg.verified) return { ...who, status: "denied", message: `${name}'s registration isn't verified yet (payment pending?).` };
+  if (!reg.verified) {
+    return {
+      ...who,
+      status: "denied",
+      message: team ? `Their team hasn't paid yet, so ${name} isn't confirmed.` : `${name}'s entry isn't confirmed yet. Payment may still be pending.`,
+    };
+  }
 
   if (input.action === "entry") {
     const by = g.admin;

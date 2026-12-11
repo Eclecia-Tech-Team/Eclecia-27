@@ -1,168 +1,253 @@
 "use client";
 
-import { useState } from "react";
-import type { AdminRow } from "@/lib/admin/queries";
-import { ADMIN_AREAS, ADMIN_ROLES, AREA_INFO, ROLE_INFO, type AdminArea, type AdminRole } from "@/lib/admin/access";
+import { useState, type ReactNode } from "react";
+import type { AdminRow, EventOption } from "@/lib/admin/queries";
+import { ROLE_INFO, ROLE_ORDER, type AdminRole } from "@/lib/admin/access";
 import { inviteAdmin, removeAdmin, resetAdminPassword, updateAdmin } from "@/lib/admin/actions/admins";
-import { Badge, Button, ConfirmButton, Field, fmtDate, useAction } from "./ui";
+import { FilterBar } from "./FilterBar";
+import { Button, ConfirmButton, fmtDate, useAction, useQueryState } from "./ui";
 
-function RolePicker({ role, areas, onChange }: { role: AdminRole; areas: AdminArea[]; onChange: (role: AdminRole, areas: AdminArea[]) => void }) {
+type RoleValue = { role: AdminRole; events: string[] };
+
+/** Opens and closes by easing its height, so panels slide rather than jump. */
+function Reveal({ open, children }: { open: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-2 sm:grid-cols-2">
-        {ADMIN_ROLES.map((r) => (
-          <button
-            key={r}
-            type="button"
-            role="radio"
-            aria-checked={role === r}
-            onClick={() => onChange(r, areas)}
-            className={`border p-3 text-left transition-colors ${role === r ? "border-gold bg-gold/10" : "border-white/10 hover:border-white/25"}`}
-          >
-            <div className={`text-[14px] ${role === r ? "text-gold" : ""}`}>{ROLE_INFO[r].label}</div>
-            <div className="mt-0.5 text-[12px] leading-snug text-parchment/50">{ROLE_INFO[r].blurb}</div>
-          </button>
-        ))}
-      </div>
-      {role === "custom" && (
-        <div className="flex flex-wrap gap-2">
-          {ADMIN_AREAS.map((a) => {
-            const on = areas.includes(a);
-            return (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onChange(role, on ? areas.filter((x) => x !== a) : [...areas, a])}
-                className={`adm-btn ${on ? "border-gold text-gold" : ""}`}
-                data-size="sm"
-              >
-                {on ? "✓ " : ""}
-                {AREA_INFO[a]}
-              </button>
-            );
-          })}
-        </div>
-      )}
+    <div className="adm-reveal" data-open={open || undefined} inert={!open}>
+      <div>{children}</div>
     </div>
   );
 }
 
-type Activity = { id: string; by: string; action: string; target: string; detail: string; at: string };
+/** The role as four tiles, and for an Event POC the events they get, as toggles. */
+function RolePicker({ value, events, onChange }: { value: RoleValue; events: EventOption[]; onChange: (v: RoleValue) => void }) {
+  const [q, setQ] = useState("");
+  const shown = q.trim() ? events.filter((e) => `${e.name} ${e.kind}`.toLowerCase().includes(q.trim().toLowerCase())) : events;
+  return (
+    <div className="flex flex-col gap-5">
+      <div role="radiogroup" aria-label="Role" className="adm-rolepick">
+        {ROLE_ORDER.map((r) => (
+          <button key={r} type="button" role="radio" aria-checked={value.role === r} onClick={() => onChange({ ...value, role: r })}>
+            <span className="adm-rolepick-top">
+              <span className="adm-rolepick-name">{ROLE_INFO[r].label}</span>
+              <i aria-hidden />
+            </span>
+            <span className="adm-rolepick-blurb">{ROLE_INFO[r].blurb}</span>
+          </button>
+        ))}
+      </div>
+      <Reveal open={value.role === "event_poc"}>
+        <div className="adm-evpick">
+          <div className="adm-evpick-head">
+            <span>
+              Their events <b className="adm-num">{value.events.length}</b>
+            </span>
+            <input data-size="sm" className="adm-input max-w-[16rem]" placeholder="Find an event…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="adm-evpick-list">
+            {shown.map((e) => {
+              const on = value.events.includes(e.id);
+              return (
+                <button key={e.id} type="button" aria-pressed={on} title={e.kind || e.category} onClick={() => onChange({ ...value, events: on ? value.events.filter((x) => x !== e.id) : [...value.events, e.id] })}>
+                  {on && <span aria-hidden>✓</span>}
+                  {e.name}
+                </button>
+              );
+            })}
+            {!shown.length && <span className="text-[12.5px] text-parchment/45">No event matches.</span>}
+          </div>
+        </div>
+      </Reveal>
+    </div>
+  );
+}
 
-export function AdminsManager({ admins, meId, activity }: { admins: AdminRow[]; meId: string; activity: Activity[] }) {
+export function AdminsManager({ admins, meId, events }: { admins: AdminRow[]; meId: string; events: EventOption[] }) {
+  const eventName = new Map(events.map((e) => [e.id, e.name]));
   const { run, pending } = useAction();
-  const [invite, setInvite] = useState<{ email: string; role: AdminRole; areas: AdminArea[] } | null>(null);
-  const [editing, setEditing] = useState<{ id: string; role: AdminRole; areas: AdminArea[] } | null>(null);
+  const [invite, setInvite] = useState<{ email: string; role: AdminRole; events: string[] }>({ email: "", role: "volunteer", events: [] });
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; role: AdminRole; events: string[] } | null>(null);
+  // Which row's editor is open; `editing` stays set while it slides shut.
+  const [editId, setEditId] = useState<string | null>(null);
+  const { get } = useQueryState();
+  const needle = get("q").toLowerCase();
+  const shown = admins.filter(
+    (a) =>
+      (!needle || `${a.email} ${a.invitedBy}`.toLowerCase().includes(needle)) &&
+      (!get("role") || a.role === get("role")) &&
+      (get("joined") === "yes" ? a.joined : get("joined") === "no" ? !a.joined : true),
+  );
+
+  const count = (r: AdminRole) => admins.filter((a) => a.role === r).length;
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      {invite ? (
+    <div className="adm-crew-page">
+      <div className="adm-crew-bar">
+        <div className="min-w-0 flex-1">
+          <FilterBar
+            storageKey="team"
+            placeholder="Search the team by email…"
+            sections={[
+              { param: "role", title: "Role", options: ROLE_ORDER.map((r) => ({ value: r, label: ROLE_INFO[r].label })) },
+              { param: "joined", title: "Invite", options: [{ value: "yes", label: "Joined" }, { value: "no", label: "Not joined yet" }] },
+            ]}
+          />
+        </div>
+        {!inviteOpen && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              setInvite({ email: "", role: "volunteer", events: [] });
+              setInviteOpen(true);
+            }}
+          >
+            + Invite someone
+          </Button>
+        )}
+      </div>
+
+      <p className="adm-crew-counts">
+        {ROLE_ORDER.map((r) => (
+          <span key={r} title={ROLE_INFO[r].blurb}>
+            <b className="adm-num">{count(r)}</b> {ROLE_INFO[r].label}
+          </span>
+        ))}
+      </p>
+
+      <Reveal open={inviteOpen}>
         <form
-          className="adm-panel flex flex-col gap-4 p-5"
+          className="adm-crew-invite"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => inviteAdmin(invite), { success: `Invite sent to ${invite.email}`, onOk: () => setInvite(null) });
+            run(() => inviteAdmin(invite), { success: `Invite sent to ${invite.email}`, onOk: () => setInviteOpen(false) });
           }}
         >
-          <h2 className="adm-label text-gold/80">Invite someone</h2>
-          <Field label="Email" hint="They'll get an email with a link; they choose their password on first sign-in.">
-            <input className="adm-input" type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
-          </Field>
-          <RolePicker role={invite.role} areas={invite.areas} onChange={(role, areas) => setInvite({ ...invite, role, areas })} />
-          <div className="flex gap-2">
-            <Button type="submit" variant="primary" disabled={pending}>
-              {pending ? "Inviting…" : "Send invite"}
-            </Button>
-            <Button variant="ghost" onClick={() => setInvite(null)}>
-              Cancel
-            </Button>
+          <div className="adm-crew-invite-head">
+            <div>
+              <h2>Invite someone</h2>
+              <p>They get an email with the sign-in link and choose their own password the first time.</p>
+            </div>
+            <button type="button" className="adm-crew-invite-x" onClick={() => setInviteOpen(false)}>
+              Close
+            </button>
+          </div>
+
+          <div className="adm-crew-step">
+            <p className="adm-desk-label">
+              <b>01</b> Their email
+            </p>
+            <input className="adm-crew-email" type="email" required placeholder="name@example.com" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
+          </div>
+
+          <div className="adm-crew-step">
+            <p className="adm-desk-label">
+              <b>02</b> {invite.role === "event_poc" ? "Role and events" : "Role"}
+            </p>
+            <RolePicker value={invite} events={events} onChange={(v) => setInvite({ ...invite, ...v })} />
+          </div>
+
+          <div className="adm-crew-invite-foot">
+            <p>
+              {invite.email.trim() ? <span className="text-parchment/85">{invite.email.trim()}</span> : "Someone"} joins as <span className="text-[#ffd875]">{ROLE_INFO[invite.role].label}</span>
+              {invite.role === "event_poc" && ` for ${invite.events.length} event${invite.events.length === 1 ? "" : "s"}`}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => setInviteOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={pending || !invite.email.trim() || (invite.role === "event_poc" && !invite.events.length)}>
+                {pending ? "Sending…" : "Send invite →"}
+              </Button>
+            </div>
           </div>
         </form>
-      ) : (
-        <Button variant="primary" className="self-start" onClick={() => setInvite({ email: "", role: "volunteer", areas: [] })}>
-          + Invite someone
-        </Button>
-      )}
+      </Reveal>
 
-      <ul className="flex flex-col gap-3">
-        {admins.map((a) => (
-          <li key={a.id} className="adm-panel p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px]">{a.email}</span>
-              <Badge tone={a.role === "admin" ? "warn" : "info"}>{ROLE_INFO[a.role].label}</Badge>
-              {a.role === "custom" && <span className="text-[12px] text-parchment/50">{a.areas.map((x) => AREA_INFO[x]).join(", ")}</span>}
-              {!a.joined && <Badge>invited</Badge>}
-              {a.id === meId && <Badge tone="ok">you</Badge>}
-            </div>
-            <div className="mt-1 text-[12px] text-parchment/45">
-              Added by {a.invitedBy}
-              {a.lastLoginAt && ` · last in ${fmtDate(a.lastLoginAt)}`}
-            </div>
-
-            {editing?.id === a.id ? (
-              <div className="mt-4 flex flex-col gap-3">
-                <RolePicker role={editing.role} areas={editing.areas} onChange={(role, areas) => setEditing({ ...editing, role, areas })} />
-                <div className="flex gap-2">
-                  <Button variant="primary" disabled={pending} onClick={() => run(() => updateAdmin(a.id, editing), { success: "Role updated", onOk: () => setEditing(null) })}>
-                    Save
-                  </Button>
-                  <Button variant="ghost" onClick={() => setEditing(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              a.id !== meId && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => setEditing({ id: a.id, role: a.role, areas: a.areas })}>
-                    Change role
-                  </Button>
-                  {a.joined && (
-                    <ConfirmButton
-                      size="sm"
-                      disabled={pending}
-                      confirm="Reset? Signs them out too"
-                      onConfirm={() => run(() => resetAdminPassword(a.id), { success: "Password reset. They pick a new one at next sign-in." })}
-                    >
-                      Reset password
-                    </ConfirmButton>
-                  )}
-                  <ConfirmButton size="sm" variant="danger" disabled={pending} confirm="Remove access?" onConfirm={() => run(() => removeAdmin(a.id), { success: `${a.email} removed` })}>
-                    Remove
-                  </ConfirmButton>
-                </div>
-              )
-            )}
-          </li>
-        ))}
-      </ul>
-      {!admins.length && <p className="text-[14px] text-parchment/55">No admins yet. Invite yourself first.</p>}
-
-      <section className="mt-6">
-        <h2 className="adm-label">Recent activity</h2>
-        {activity.length ? (
-          <div className="adm-panel mt-3 overflow-x-auto">
-            <table className="adm-table min-w-[640px]">
-              <tbody>
-                {activity.map((r) => (
-                  <tr key={r.id}>
-                    <td className="whitespace-nowrap text-[12.5px] text-parchment/50">{fmtDate(r.at)}</td>
-                    <td className="text-[13px] text-parchment/70">{r.by}</td>
-                    <td className="text-[13px]">
-                      {r.action}
-                      {r.target && <span className="text-gold/90"> · {r.target}</span>}
-                      {r.detail && <span className="text-parchment/50"> · {r.detail}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {shown.length ? (
+        <div className="adm-roster" role="table" aria-label="Team">
+          <div className="adm-roster-head" role="row">
+            <span role="columnheader">Person</span>
+            <span role="columnheader">Role</span>
+            <span role="columnheader">Added by</span>
+            <span role="columnheader">Last in</span>
+            <span role="columnheader" className="text-right">Manage</span>
           </div>
-        ) : (
-          <p className="mt-3 text-[13px] text-parchment/50">Nothing yet. Payments, check-in fixes, role changes and mail sends show up here.</p>
-        )}
-      </section>
+          {shown.map((a) => {
+            const edit = editId === a.id;
+            return (
+              <div key={a.id} className="adm-roster-item" data-editing={edit || undefined} role="rowgroup">
+                <div className="adm-roster-row" role="row">
+                  <div className="adm-roster-who" role="cell">
+                    <span className="adm-roster-mark" aria-hidden>
+                      {a.email[0]?.toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="adm-roster-mail" title={a.email}>
+                        {a.email}
+                        {a.id === meId && <b>You</b>}
+                      </p>
+                      <p className="adm-roster-state" data-on={a.joined || undefined}>
+                        {a.joined ? "Joined" : "Invited, not joined yet"}
+                      </p>
+                    </div>
+                  </div>
+                  <div role="cell">
+                    <span className="adm-roster-role" data-role={a.role}>
+                      {ROLE_INFO[a.role].label}
+                    </span>
+                    {a.legacy && <span className="adm-roster-warn">old role, pick again</span>}
+                    {a.role === "event_poc" && (
+                      <p className="adm-roster-events" title={a.events.map((id) => eventName.get(id) ?? "a deleted event").join(", ")}>
+                        {a.events.length ? a.events.map((id) => eventName.get(id) ?? "a deleted event").join(" · ") : "No events assigned"}
+                      </p>
+                    )}
+                  </div>
+                  <p className="adm-roster-dim" role="cell" title={a.invitedBy}>
+                    {a.invitedBy === "master key" ? "Master key" : a.invitedBy}
+                  </p>
+                  <p className="adm-roster-dim" role="cell">
+                    {a.lastLoginAt ? fmtDate(a.lastLoginAt) : "Never"}
+                  </p>
+                  <div className="adm-roster-actions" role="cell">
+                    {a.id !== meId && !edit && (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => { setEditing({ id: a.id, role: a.role, events: a.events }); setEditId(a.id); }}>
+                          Change role
+                        </Button>
+                        {a.joined && (
+                          <ConfirmButton size="sm" variant="ghost" disabled={pending} confirm="Reset? Signs them out" onConfirm={() => run(() => resetAdminPassword(a.id), { success: "Password reset. They pick a new one at next sign-in." })}>
+                            Reset password
+                          </ConfirmButton>
+                        )}
+                        <ConfirmButton size="sm" variant="danger" disabled={pending} confirm="Remove access?" onConfirm={() => run(() => removeAdmin(a.id), { success: `${a.email} removed` })}>
+                          Remove
+                        </ConfirmButton>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <Reveal open={edit}>
+                  {editing?.id === a.id && (
+                  <div className="adm-roster-edit">
+                    <RolePicker value={editing} events={events} onChange={(v) => setEditing({ ...editing, ...v })} />
+                    <div className="flex gap-2">
+                      <Button variant="primary" size="sm" disabled={pending} onClick={() => run(() => updateAdmin(a.id, { role: editing.role, events: editing.events }), { success: "Role updated", onOk: () => setEditId(null) })}>
+                        Save
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setEditId(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                  )}
+                </Reveal>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-[14px] text-parchment/55">{admins.length ? "Nobody matches that search." : "No admins yet. Invite yourself first."}</p>
+      )}
     </div>
   );
 }

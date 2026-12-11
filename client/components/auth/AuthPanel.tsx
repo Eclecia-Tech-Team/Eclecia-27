@@ -460,7 +460,7 @@ export function AuthPanel({ googleEnabled, user }: AuthPanelProps) {
  * the mudra hand (register) in front. The eclipse sets for sign-in and
  * rises for register.
  */
-function ArtPane({ art }: { art: Tab }) {
+export function ArtPane({ art, line }: { art: Tab; /** Replaces the tagline under the wordmark (the admin sign-in uses its own). */ line?: string }) {
   return (
     <div
       aria-hidden
@@ -526,13 +526,15 @@ function ArtPane({ art }: { art: Tab }) {
           className="w-[72%] max-w-82.5 drop-shadow-[0_8px_24px_rgba(0,0,0,0.7)]"
         />
         <p className="-mt-1 font-display text-[22px] italic leading-snug text-gold/95 [text-shadow:0_2px_14px_rgba(0,0,0,0.9)]">
-          <Swap
-            active={art}
-            items={[
-              { id: "login", node: "The stage is set." },
-              { id: "register", node: "Take your place on the stage." },
-            ]}
-          />
+          {line ?? (
+            <Swap
+              active={art}
+              items={[
+                { id: "login", node: "The stage is set." },
+                { id: "register", node: "Take your place on the stage." },
+              ]}
+            />
+          )}
         </p>
       </div>
     </div>
@@ -609,7 +611,7 @@ function Account({ user }: { user: NonNullable<AuthPanelProps["user"]> }) {
 }
 
 /** Crossfades between items stacked in one cell, so the slot's size never jumps. */
-function Swap({
+export function Swap({
   active,
   items,
   className = "",
@@ -636,7 +638,7 @@ function Swap({
   );
 }
 
-function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   return (
     <div className="auth-collapse" data-open={open} inert={!open}>
       <div className="auth-collapse-clip">
@@ -646,7 +648,7 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-function Messages({
+export function Messages({
   error,
   notice,
 }: {
@@ -687,7 +689,7 @@ type FieldProps = Omit<
   footer?: ReactNode;
 };
 
-function Field({
+export function Field({
   label,
   value,
   onChange,
@@ -733,7 +735,7 @@ function Field({
   );
 }
 
-function CodeField({
+export function CodeField({
   value,
   onChange,
 }: {
@@ -753,7 +755,7 @@ function CodeField({
   );
 }
 
-function Submit({
+export function Submit({
   disabled,
   children,
 }: {
@@ -772,7 +774,7 @@ function Submit({
   );
 }
 
-function TextButton({
+export function TextButton({
   onClick,
   disabled,
   children,

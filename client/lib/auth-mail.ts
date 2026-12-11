@@ -69,6 +69,11 @@ export async function sendEventRegistrationEmail(
     participantName: string;
     eventName: string;
     category: string;
+    registrationCode: string;
+    eventSlug: string;
+    minMembers?: number;
+    isPayer: boolean;
+    isPaidEvent: boolean;
     teamName?: string;
     isTeamLeader?: boolean;
     teamCode?: string;
@@ -79,7 +84,9 @@ export async function sendEventRegistrationEmail(
   const html = getEventRegistrationEmailHtml(params);
   return send(
     to,
-    `Registration Confirmed: ${params.eventName} — Eclecia'27`,
+    params.isPaidEvent
+      ? `Registration confirmed, payment yet to be verified: ${params.eventName} — Eclecia'27`
+      : `Registration confirmed: ${params.eventName} — Eclecia'27`,
     html,
     `event_reg=${params.eventName}`,
   );
@@ -144,6 +151,7 @@ export async function sendCampusAmbassadorEmail(
     college: string;
     graduationYear: number;
     ambassadorCode: string;
+    whatsappLink?: string;
   },
 ) {
   const html = getCampusAmbassadorEmailHtml(params);
@@ -176,25 +184,43 @@ export async function sendAdminOtpEmail(to: string, otp: string) {
   );
 }
 
-/** Invitation to the admin panel. */
+const escHtml = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** One short list in the invite: a gold diamond (or a muted dash) before each line. */
+function accessList(title: string, items: string[], tone: "gold" | "mute" = "gold") {
+  if (!items.length) return "";
+  const mark = tone === "gold" ? `<span style="color:#d9a441;">&#9670;</span>` : `<span style="color:rgba(236,228,210,0.35);">&ndash;</span>`;
+  return `
+      <p style="margin: 22px 0 8px; font-family: monospace; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: ${tone === "gold" ? "#d9a441" : "rgba(236,228,210,0.5)"};">${escHtml(title)}</p>
+      ${items.map((t) => `<p style="margin: 0 0 6px; font-size: 14px; line-height: 22px; color: ${tone === "gold" ? "#ece4d2" : "rgba(236,228,210,0.65)"};">${mark}&nbsp;&nbsp;${escHtml(t)}</p>`).join("")}`;
+}
+
+/**
+ * Invitation to the control room: the role they were given, what it lets them
+ * do, their events (Event POCs), and the panel's private sign-in link.
+ */
 export async function sendAdminInviteEmail(
   to: string,
-  role: string,
-  loginUrl: string,
+  invite: { role: string; can: string[]; events?: string[]; invitedBy: string; loginUrl: string },
 ) {
+  const { role, loginUrl } = invite;
+  const article = /^[AEIOU]/i.test(role) ? "an" : "a";
   const html = getEmailLayout({
-    previewText: "You've been added to the Eclecia'27 control room",
+    previewText: `You're ${article} ${role} in the Eclecia'27 control room`,
     badge: "CONTROL ROOM",
     headline: "You're on the crew",
-    subheadline: `You've been added to the Eclecia'27 admin panel as ${role}.`,
+    subheadline: `${invite.invitedBy === "cli" ? "You've" : `${invite.invitedBy} has`} added you to the Eclecia'27 control room as ${article} ${role}.`,
     content: `
-      <p style="margin: 0 0 12px; font-size: 15px; line-height: 26px; color: #ece4d2;">Open the panel, sign in with this email address and choose a password (8+ characters). We'll email you a one-time code to confirm it's you.</p>`,
+      ${accessList("What you can do", invite.can, "gold")}
+      ${invite.events?.length ? accessList("Your events", invite.events, "gold") : ""}
+      <p style="margin: 26px 0 12px; font-size: 15px; line-height: 26px; color: #ece4d2;">Open the panel with the button below, sign in with this email address and choose a password (8+ characters). We'll email you a one-time code to confirm it's you.</p>
+      <p style="margin: 0 0 12px; font-size: 13px; line-height: 21px; color: rgba(236,228,210,0.6);">The control room has a private address. Keep this email, or bookmark the page once you're in, and please don't share the link.</p>`,
     actionButton: { label: "Open the control room", url: loginUrl },
     footerNote: "Eclecia'27 control room",
   });
   return send(
     to,
-    "You've been added to the Eclecia'27 control room",
+    `You're ${article} ${role} in the Eclecia'27 control room`,
     html,
     `admin_invite=${loginUrl}`,
   );

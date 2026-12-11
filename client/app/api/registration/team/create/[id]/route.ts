@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import Event from "@/lib/models/Events";
-import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
-import CampusAmbassador from "@/lib/models/CampusAmbassador";
+import { resolveReferral, syncReferralCounts } from "@/lib/referrals";
 import generateCode from "@/lib/generateTeamID";
-import { confirmByMail, fail, isEventFull, loadRegistrant, paymentNote } from "@/lib/registration";
+import { confirmByMail, createRegistration, fail, isEventFull, loadRegistrant, paymentNote } from "@/lib/registration";
 
 /** Create a team for a team event, with the visitor as leader. Body: `{ teamName }`. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,17 +23,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!event.isTeamEvent) return fail(400, "WRONG_FORMAT", "This is a solo event.");
     if (await isEventFull(event)) return fail(400, "FULL", "This event has no team slots left.");
 
-    let validRefCode: string | undefined = undefined;
-    if (rawRefCode) {
-      const ambassadorExists = await CampusAmbassador.exists({ ambassadorCode: rawRefCode });
-      if (ambassadorExists) {
-        validRefCode = rawRefCode;
-        await CampusAmbassador.updateOne(
-          { ambassadorCode: rawRefCode },
-          { $inc: { referralCount: 1 } }
-        );
-      }
-    }
+    // Active ambassadors only, never your own code. Counted after the registration exists.
+    const validRefCode = await resolveReferral(rawRefCode, user._id);
 
     // Codes are random; retry the rare collision on the unique index.
     let team;
@@ -54,8 +44,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
 
+    let registration;
     try {
-      await Registration.create({
+      registration = await createRegistration({
         eventId: event._id,
         participant: user._id,
         isInTeam: true,
@@ -68,12 +59,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       throw error;
     }
     await Event.updateOne({ _id: event._id }, { $addToSet: { registrations: team._id } });
-    confirmByMail(user, event, { teamName, teamCode: team.teamCode, isTeamLeader: true });
+    await syncReferralCounts([validRefCode]);
+    const { registrationCode } = registration;
+    confirmByMail(user, event, registrationCode, { teamName, teamCode: team.teamCode, isTeamLeader: true });
 
     return NextResponse.json(
       {
-        message: `Team "${teamName}" created. Share code ${team.teamCode} with your teammates.${paymentNote(event)}`,
+        message: `Team "${teamName}" created. Share code ${team.teamCode} with your teammates. Your registration ID is ${registrationCode}.${paymentNote(event, registrationCode)}`,
         teamCode: team.teamCode,
+        registrationCode,
       },
       { status: 201 },
     );

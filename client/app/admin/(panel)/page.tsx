@@ -1,82 +1,276 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { categoryLabel } from "@/constants/event-categories";
 import { requireArea } from "@/lib/admin/page-guard";
-import { getOverview } from "@/lib/admin/queries";
+import { can, canSeeActivity } from "@/lib/admin/access";
+import { getDashboard } from "@/lib/admin/insights";
+import { getSettings } from "@/lib/settings";
+import { TrendChart } from "@/components/admin/charts";
+import { Cell, Fact, Rank, Reading, Split } from "@/components/admin/board";
 import { PageHeader } from "@/components/admin/ui";
+import { num, pct, rupees } from "@/lib/admin/format";
+import { adminPath } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Overview" };
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const IST = "Asia/Kolkata";
+const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(d);
+/** "14:05" for today, "09 Dec" for anything older. India time. */
+function stamp(iso: string) {
+  const d = new Date(iso);
+  return dayKey(d) === dayKey(new Date())
+    ? new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d)
+    : new Intl.DateTimeFormat("en-GB", { timeZone: IST, day: "2-digit", month: "short" }).format(d);
+}
+const zero = (n: number, text = num(n)) => (n ? text : <span className="adm-zero">{text}</span>);
 
 export default async function OverviewPage() {
-  await requireArea("overview");
-  const o = await getOverview();
-  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
-  const maxDay = Math.max(1, ...o.days.map((d) => Math.max(d.signups, d.registrations)));
-  const maxEvent = Math.max(1, ...o.byEvent.map((e) => e.count));
-
-  const tiles: [string, number, string][] = [
-    ["Accounts", o.users, `${pct(o.complete, o.users)} profiles complete`],
-    ["Registrations", o.regs, `${pct(o.verified, o.regs)} verified`],
-    ["Checked in", o.checkedIn, `${pct(o.checkedIn, o.verified)} of verified`],
-    ["Teams", o.teams, `${o.open} of ${o.events} events open`],
-  ];
+  const admin = await requireArea("overview");
+  const [d, settings] = await Promise.all([getDashboard(), getSettings()]);
+  const maxEvent = Math.max(1, ...d.eventRows.map((e) => e.units));
+  const maxHeat = Math.max(1, ...d.heat.flat());
+  const peak = d.heat.flatMap((row, w) => row.map((n, h) => ({ n, w, h }))).sort((a, b) => b.n - a.n)[0];
+  const last14 = d.days.slice(-14);
+  const worldTotal = d.worlds.reduce((n, w) => n + w.registrations, 0);
+  const maxCollege = Math.max(1, ...d.colleges.map((c) => c.n));
+  const maxRef = Math.max(1, ...d.topRefs.map((r) => r.n));
+  const totals = d.eventRows.reduce((t, e) => ({ teams: t.teams + e.teams, collected: t.collected + e.collected, due: t.due + e.due }), { teams: 0, collected: 0, due: 0 });
 
   return (
     <>
-      <PageHeader title="Overview" sub="Live numbers from the database." />
+      <PageHeader
+        title="Overview"
+        sub={
+          <>
+            {num(d.today.registrations)} registration{d.today.registrations === 1 ? "" : "s"} and {num(d.today.signups)} new account{d.today.signups === 1 ? "" : "s"} today.{" "}
+            {settings.registrationsOpen ? `${d.open} of ${d.events} events are open for registration.` : "Registration is switched off for the whole site."}
+          </>
+        }
+        actions={
+          <>
+            <a className="adm-btn" data-size="sm" href={`${adminPath()}/export/registrations?format=${"xlsx"}`}>
+              Export registrations
+            </a>
+            {!settings.registrationsOpen && (
+              <Link href={adminPath("/settings")} className="adm-btn" data-size="sm" data-variant="primary">
+                Open settings
+              </Link>
+            )}
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-px border border-gold/20 bg-gold/20 lg:grid-cols-4">
-        {tiles.map(([label, n, sub]) => (
-          <div key={label} className="bg-[#0b0d10] p-5">
-            <div className="adm-label">{label}</div>
-            <div className="mt-2 font-display text-[40px] font-semibold leading-none text-parchment">{n.toLocaleString("en-IN")}</div>
-            <div className="mt-2 text-[12.5px] text-parchment/50">{sub}</div>
-          </div>
-        ))}
-      </div>
+      <div className="adm-board">
+        <section data-span="12" className="adm-readings">
+          <Reading label="Registrations" value={num(d.regs)} tone="gold" note={`+${num(d.today.registrations)} today`} spark={last14.map((x) => x.registrations)} />
+          <Reading label="Accounts" value={num(d.users)} note={`+${num(d.today.signups)} today`} spark={last14.map((x) => x.signups)} />
+          <Reading label="Confirmed" value={num(d.verified)} note={`${pct(d.verified, d.regs)} of entries`} />
+          <Reading label="Collected" value={rupees(d.collected)} note={`${num(d.paidEvents)} paid events`} />
+          <Reading label="Still due" value={rupees(d.pending)} tone={d.awaiting ? "gold" : undefined} note={`${num(d.awaiting)} waiting`} />
+          <Reading label="Checked in" value={num(d.checkedIn)} note={`${pct(d.checkedIn, d.verified)} of confirmed`} />
+          <Reading label="Teams" value={num(d.teams)} note={`${num(d.inTeams)} people in teams`} />
+        </section>
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-2">
-        <section className="adm-panel p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="adm-label">Last 14 days</h2>
-            <div className="flex gap-4 text-[12px] text-parchment/55">
-              <span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-gold" /> Sign-ups</span>
-              <span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-[#8fb7c9]" /> Registrations</span>
-            </div>
-          </div>
-          <div className="mt-5 flex h-44 items-end gap-1.5" role="img" aria-label="Sign-ups and registrations per day">
-            {o.days.map((d) => (
-              <div key={d.date} className="group relative flex h-full flex-1 items-end gap-px" title={`${d.date}: ${d.signups} sign-ups, ${d.registrations} registrations`}>
-                <div className="flex-1 bg-gold/85" style={{ height: `${(d.signups / maxDay) * 100}%`, minHeight: d.signups ? 2 : 0 }} />
-                <div className="flex-1 bg-[#8fb7c9]/85" style={{ height: `${(d.registrations / maxDay) * 100}%`, minHeight: d.registrations ? 2 : 0 }} />
-              </div>
+        <Cell span={7} title="Registrations and new accounts, last 30 days" meta={`${num(d.days.reduce((n, x) => n + x.registrations, 0))} entries · ${num(d.days.reduce((n, x) => n + x.signups, 0))} accounts`}>
+          <TrendChart days={d.days} a="Accounts" b="Registrations" height={200} />
+        </Cell>
+
+        <Cell span={5} title="When people register" meta={peak?.n ? `busiest ${WEEKDAYS[peak.w]} ${String(peak.h).padStart(2, "0")}:00 · ${num(peak.n)}` : "no entries yet"}>
+          <div className="adm-heat" role="img" aria-label="Registrations by weekday and hour of day, India time">
+            {d.heat.map((row, w) => (
+              <Row key={w} label={WEEKDAYS[w]}>
+                {row.map((n, h) => (
+                  <i
+                    key={h}
+                    data-n={n || undefined}
+                    title={`${WEEKDAYS[w]} ${String(h).padStart(2, "0")}:00 · ${n} registration${n === 1 ? "" : "s"}`}
+                    style={n ? { background: `rgba(227, 176, 75, ${(0.18 + 0.82 * (n / maxHeat)).toFixed(2)})` } : undefined}
+                  />
+                ))}
+              </Row>
+            ))}
+            <span />
+            {Array.from({ length: 24 }, (_, h) => (
+              <em key={h}>{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</em>
             ))}
           </div>
-          <div className="mt-2 flex justify-between font-mono text-[10.5px] text-parchment/40">
-            <span>{o.days[0]?.date.slice(5)}</span>
-            <span>today</span>
-          </div>
-        </section>
+          <p className="mt-3 text-[12px] text-parchment/50">Each square is one hour of one weekday, India time. Brighter means more registrations. Useful for timing a reminder mail.</p>
+        </Cell>
 
-        <section className="adm-panel p-5">
-          <h2 className="adm-label">Registrations by event</h2>
-          {o.byEvent.length ? (
-            <ul className="mt-4 flex max-h-[19rem] flex-col gap-2 overflow-y-auto pr-1">
-              {o.byEvent.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/admin/registrations?event=${e.id}`} className="group grid grid-cols-[minmax(0,10rem)_1fr_2.5rem] items-center gap-3 text-[13px]">
-                    <span className="truncate text-parchment/80 group-hover:text-gold">{e.name}</span>
-                    <span className="h-2 bg-white/5">
-                      <span className="block h-full bg-gold/80" style={{ width: `${(e.count / maxEvent) * 100}%` }} />
-                    </span>
-                    <span className="text-right font-mono text-parchment/60">{e.count}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-4 text-[14px] text-parchment/50">No events yet.</p>
-          )}
-        </section>
+        <Cell span={8} pad={false} title={`All ${num(d.events)} events`} link={can(admin, "events") ? { href: adminPath("/events"), label: "Edit events" } : undefined}>
+          <div className="overflow-x-auto">
+            <table className="adm-table adm-matrix min-w-[700px]">
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Type</th>
+                  <th>Entry</th>
+                  <th className="w-[12%]">Confirmed / entries</th>
+                  <th className="r">In</th>
+                  <th className="r">Teams</th>
+                  <th className="r">Collected</th>
+                  <th className="r">Due</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.eventRows.map((e) => (
+                  <tr key={e.id} data-closed={!e.isActive}>
+                    <td className="whitespace-nowrap">
+                      <i className={`adm-dot ${e.isActive ? "text-[var(--a-ok)]" : "text-parchment/25"}`} title={e.isActive ? "Open for registration" : "Closed"} />
+                      <Link href={`${adminPath()}/registrations?event=${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                        {e.name}
+                      </Link>
+                    </td>
+                    <td className="max-w-[150px] truncate text-parchment/60" title={categoryLabel(e.world)}>
+                      {e.kind || e.world}
+                    </td>
+                    <td className="whitespace-nowrap text-parchment/60">
+                      {e.isTeamEvent ? "Team" : "Solo"} · {e.isPaidEvent ? (e.fee ? rupees(e.fee) : "fee not set") : "free"}
+                    </td>
+                    <td>
+                      <div className="adm-bar">
+                        <u>
+                          <s style={{ width: `${(e.units / maxEvent) * 100}%` }} />
+                          <s style={{ width: `${(e.unitsConfirmed / maxEvent) * 100}%` }} />
+                        </u>
+                        <span className="w-[64px] text-right text-parchment/85" title={e.isTeamEvent ? `${e.unitsConfirmed} of ${e.units} teams confirmed` : `${e.unitsConfirmed} of ${e.units} entries confirmed`}>
+                          {zero(e.unitsConfirmed)}
+                          <span className="text-parchment/40"> / {num(e.units)}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="r">{zero(e.checkedIn)}</td>
+                    <td className="r">{e.isTeamEvent ? zero(e.teams) : <span className="adm-zero">·</span>}</td>
+                    <td className="r">{zero(e.collected, rupees(e.collected))}</td>
+                    <td className="r">{e.due ? <span className="text-[#ffd875]">{rupees(e.due)}</span> : e.dueUnits ? <span className="text-[#ffd875]">{num(e.dueUnits)} unpaid</span> : <span className="adm-zero">₹0</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={3}>
+                    {num(d.events)} events · {num(d.open)} open · {num(d.teamEvents)} team · {num(d.paidEvents)} paid
+                  </td>
+                  <td className="r">
+                    {num(d.eventRows.reduce((n, e) => n + e.unitsConfirmed, 0))} / {num(d.eventRows.reduce((n, e) => n + e.units, 0))}
+                  </td>
+                  <td className="r">{num(d.checkedIn)}</td>
+                  <td className="r">{num(totals.teams)}</td>
+                  <td className="r">{rupees(totals.collected)}</td>
+                  <td className="r">{rupees(totals.due)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Cell>
+
+        <div data-span="4" className="adm-stack">
+          <Cell title="Needs attention">
+            <Attention href={adminPath("/payments?status=pending")} n={d.awaiting} label="Payments waiting to be confirmed" show={can(admin, "payments")} />
+            <Attention href={adminPath("/participants?filter=incomplete")} n={d.users - d.complete} label="Accounts with an incomplete profile" show={can(admin, "participants")} />
+            <Attention href={adminPath("/participants?filter=unregistered")} n={d.users - d.registrants} label="Accounts not registered for anything" show={can(admin, "participants")} />
+            <Attention href={adminPath("/events?show=closed")} n={d.events - d.open} label="Events closed for registration" show={can(admin, "events")} />
+            <Attention href={adminPath("/ambassadors?status=pending")} n={d.ambassadors - d.activeAmbassadors} label="Ambassadors not active yet" show={can(admin, "ambassadors")} />
+          </Cell>
+
+          <Cell title="Entries by category" meta={`${num(worldTotal)} entries`}>
+            <Split parts={d.worlds.map((w) => ({ name: categoryLabel(w.name), n: w.registrations }))} />
+          </Cell>
+
+        </div>
+
+        <Cell span={4} title="Colleges by entries" meta={`${num(d.collegeCount)} colleges`}>
+          {d.colleges.map((c) => (
+            <Rank key={c.name} label={c.name} n={c.n} of={maxCollege} note={`${num(c.people)} ${c.people === 1 ? "person" : "people"}`} bar />
+          ))}
+          {!d.colleges.length && <p className="text-[12.5px] text-parchment/50">No registrations yet.</p>}
+        </Cell>
+
+        <Cell span={4} title="Ambassadors bringing people in" meta={`${num(d.referred)} referred entries`} link={can(admin, "ambassadors") ? { href: adminPath("/ambassadors"), label: "All" } : undefined}>
+          {d.topRefs.map((r) => (
+            <Rank key={r.code} label={`${r.name}${r.college ? ` · ${r.college}` : ""}`} n={r.n} of={maxRef} note={r.code} bar />
+          ))}
+          {!d.topRefs.length && <p className="text-[12.5px] text-parchment/50">Nobody has registered with an ambassador code yet.</p>}
+          <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-[var(--a-line)] pt-3 text-[12px] text-parchment/55">
+            <Fact k="Signed up" v={num(d.ambassadors)} />
+            <Fact k="Active" v={num(d.activeAmbassadors)} />
+            <Fact k="Share of entries" v={pct(d.referred, d.regs)} />
+          </dl>
+        </Cell>
+
+        <Cell span={4} title="Fest at a glance">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[12px] text-parchment/55">
+            <Fact k="Events" v={num(d.events)} />
+            <Fact k="Open now" v={num(d.open)} />
+            <Fact k="Team events" v={num(d.teamEvents)} />
+            <Fact k="Paid events" v={num(d.paidEvents)} />
+            <Fact k="People registered" v={num(d.registrants)} />
+            <Fact k="Entries per person" v={d.registrants ? (d.regs / d.registrants).toFixed(2) : "0"} />
+            <Fact k="Average per event" v={d.events ? (d.regs / d.events).toFixed(1) : "0"} />
+            <Fact k="Events with no entries" v={num(d.eventRows.filter((e) => !e.total).length)} />
+            <Fact k="Registration" v={settings.registrationsOpen ? "Open" : "Off"} />
+            <Fact k="Results page" v={settings.resultsPublic ? "Public" : "Hidden"} />
+          </dl>
+        </Cell>
+
+        {admin.role !== "fest_poc" && (
+        <Cell span={6} pad={false} title="Latest registrations" link={{ href: adminPath("/registrations"), label: "All registrations" }}>
+          <ul className="adm-feed">
+            {d.recentRegs.map((r) => (
+              <li key={r.id}>
+                <time dateTime={r.at}>{stamp(r.at)}</time>
+                <p>
+                  {r.who} <span>→ {r.event}{r.eventKind ? ` (${r.eventKind})` : ""}{r.college ? ` · ${r.college}` : ""}</span>
+                </p>
+                <b className={r.verified ? "text-[var(--a-ok)]" : "text-[var(--a-warn)]"}>{r.verified ? "confirmed" : "payment due"}</b>
+              </li>
+            ))}
+            {!d.recentRegs.length && <li className="!block text-parchment/50">Nobody has registered yet.</li>}
+          </ul>
+        </Cell>
+        )}
+
+        {canSeeActivity(admin) && (
+        <Cell span={6} pad={false} title="What admins did" link={{ href: adminPath("/activity"), label: "Full log" }}>
+          <ul className="adm-feed">
+            {d.activity.map((a) => (
+              <li key={a.id}>
+                <time dateTime={a.at}>{stamp(a.at)}</time>
+                <p>
+                  {a.action}
+                  {a.target && <span> · {a.target}</span>}
+                </p>
+                <b className="text-parchment/45">{a.by.split("@")[0]}</b>
+              </li>
+            ))}
+            {!d.activity.length && <li className="!block text-parchment/50">Nothing yet. Payments, check-in fixes and edits show up here.</li>}
+          </ul>
+        </Cell>
+        )}
       </div>
     </>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <span>{label}</span>
+      {children}
+    </>
+  );
+}
+
+function Attention({ href, n, label, show }: { href: string; n: number; label: string; show: boolean }) {
+  if (!show) return null;
+  const count = Math.max(0, n);
+  return (
+    <Link href={href} className="group flex items-baseline gap-3 border-b border-[var(--a-line)] py-[7px] text-[12.5px] last:border-b-0">
+      <span className={`w-9 shrink-0 text-right font-semibold ${count ? "text-[#ffd875]" : "text-parchment/30"}`}>{num(count)}</span>
+      <span className="flex-1 text-parchment/75 group-hover:text-parchment">{label}</span>
+      <span aria-hidden className="text-parchment/30 group-hover:text-gold">→</span>
+    </Link>
   );
 }

@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import Event from "@/lib/models/Events";
 import Registration from "@/lib/models/Registrations";
 import connect from "@/lib/mongoose";
+import { syncReferralCounts } from "@/lib/referrals";
 import { NextResponse } from "next/server";
 
 export async function PATCH(
@@ -59,6 +60,7 @@ export async function PATCH(
     });
 
     await Registration.findByIdAndDelete(id);
+    await syncReferralCounts([registration.referredByCode]);
 
     return NextResponse.json(
       { message: "Successfully de-registered from event" },
