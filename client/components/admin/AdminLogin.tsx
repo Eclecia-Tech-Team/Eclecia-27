@@ -4,6 +4,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { adminLogin, adminMasterKey, adminVerify } from "@/lib/admin/actions/auth";
 import { Button, Field } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 function deviceId() {
   const KEY = "ecl-admin-device";
@@ -32,7 +33,7 @@ export function AdminLogin({ masterKeyEnabled }: { masterKeyEnabled: boolean }) 
 
   const router = useRouter();
   const enter = () => {
-    router.replace("/admin");
+    router.replace(ap("/admin"));
     router.refresh();
   };
 

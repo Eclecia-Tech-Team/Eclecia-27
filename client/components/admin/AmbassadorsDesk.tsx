@@ -9,6 +9,7 @@ import { loadReferrals, recountReferrals, removeAmbassador, setAmbassadorStatus,
 import { Board, Cell, RankList, Reading, Readings, Split, tally } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Badge, Button, CheckAll, ConfirmButton, Copy, Drawer, Empty, Field, Segmented, SortTh, Stat, fmtDate, fmtDay, num, pct, toast, useAction, useQueryState, useSelection, useSort } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 type Row = AmbassadorRow & { rank: number };
 type Totals = { all: number; active: number; pending: number; suspended: number; referrals: number; confirmed: number; colleges: number };
@@ -40,7 +41,7 @@ export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writab
           <div className="flex flex-col gap-1.5">
             <Badge tone={programOpen ? "ok" : "bad"}>{programOpen ? "Taking new ambassadors" : "Closed to new ones"}</Badge>
             <Badge tone="mute">{autoApprove ? "Approved automatically" : "Approved by hand"}</Badge>
-            <Link href="/admin/settings" className="adm-link text-[12px]">
+            <Link href={ap("/admin/settings")} className="adm-link text-[12px]">
               Change in settings →
             </Link>
           </div>
@@ -151,7 +152,7 @@ export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writab
             Suspend
           </Button>
           {canMail && (
-            <Button size="sm" onClick={() => router.push(`/admin/mail?to=${sel.selected.map((id) => `amb:${id}`).join(",")}`)}>
+            <Button size="sm" onClick={() => router.push(ap(`/admin/mail?to=${sel.selected.map((id) => `amb:${id}`).join(",")}`))}>
               Email them
             </Button>
           )}
@@ -195,12 +196,12 @@ function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Ro
         a && (
           <>
             {canMail && (
-              <Link href={`/admin/mail?to=amb:${a.id}`} className="adm-btn">
+              <Link href={ap(`/admin/mail?to=amb:${a.id}`)} className="adm-btn">
                 Email
               </Link>
             )}
             {a.userId && (
-              <Link href={`/admin/participants?person=${a.userId}`} className="adm-btn">
+              <Link href={ap(`/admin/participants?person=${a.userId}`)} className="adm-btn">
                 Open profile
               </Link>
             )}
@@ -311,7 +312,7 @@ function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Ro
             <div className="mb-3 flex items-center justify-between">
               <h3 className="adm-label">Who they brought in</h3>
               {canSeeRegs && a.referrals > 0 && (
-                <Link href={`/admin/registrations?ref=${a.code}`} className="adm-link text-[12.5px]">
+                <Link href={ap(`/admin/registrations?ref=${a.code}`)} className="adm-link text-[12.5px]">
                   Open in registrations →
                 </Link>
               )}

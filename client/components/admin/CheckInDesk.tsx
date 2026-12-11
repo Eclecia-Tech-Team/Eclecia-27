@@ -7,6 +7,7 @@ import type { EventOption } from "@/lib/admin/queries";
 import { checkIn, deskCount, findAtDesk, undoScan, type CheckInResult, type DeskMatch } from "@/lib/admin/actions/checkin";
 import { updateRegistration } from "@/lib/admin/actions/registrations";
 import { Badge, Button, toast } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 /** The same pass scanned again within this window is ignored (camera sees it every frame). */
 const SAME_PASS_MS = 5000;
@@ -217,7 +218,7 @@ export function CheckInDesk({ events, initialEventId }: { events: EventOption[];
             setEventId(e.target.value);
             setResult(null);
             // In the URL so a volunteer's bookmark opens straight on their event.
-            router.replace(e.target.value ? `/admin/checkin?event=${e.target.value}` : "/admin/checkin", { scroll: false });
+            router.replace(e.target.value ? ap(`/admin/checkin?event=${e.target.value}`) : ap("/admin/checkin"), { scroll: false });
           }}
         >
           <option value="">Pick the event you&apos;re checking in</option>

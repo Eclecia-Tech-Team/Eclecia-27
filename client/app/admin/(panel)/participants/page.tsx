@@ -3,6 +3,7 @@ import { can } from "@/lib/admin/access";
 import { listParticipants, participantTotals } from "@/lib/admin/queries";
 import { PageHeader } from "@/components/admin/ui";
 import { ParticipantsDesk } from "@/components/admin/ParticipantsDesk";
+import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Participants" };
@@ -20,10 +21,10 @@ export default async function AdminParticipantsPage({ searchParams }: { searchPa
         sub="Everyone with an account. Open a person to see their registrations, fix their details, or contact them."
         actions={
           <>
-            <a className="adm-btn" href={`/api/admin/export/participants?format=xlsx${filter ? `&filter=${filter}` : ""}`}>
+            <a className="adm-btn" href={ap(`/api/admin/export/participants?format=xlsx${filter ? `&filter=${filter}` : ""}`)}>
               Excel
             </a>
-            <a className="adm-btn" href={`/api/admin/export/participants?format=csv${filter ? `&filter=${filter}` : ""}`}>
+            <a className="adm-btn" href={ap(`/api/admin/export/participants?format=csv${filter ? `&filter=${filter}` : ""}`)}>
               CSV
             </a>
           </>

@@ -10,6 +10,7 @@ import { FilterBar, useGrouped } from "./FilterBar";
 import { PersonDrawer } from "./PersonDrawer";
 import { TeamDrawer } from "./TeamDrawer";
 import { Badge, Button, CheckAll, Copy, Empty, Pager, Segmented, Switch, Tag, fmtDate, num, pct, rupees, useAction, useQueryState, useSelection } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 type Part = { name: string; n: number };
 type Data = { total: number; verified: number; checkedIn: number; page: number; pages: number; rows: RegistrationRow[]; breakdown: { solo: number; team: number; referred: number; today: number; people: number; events: Part[]; colleges: Part[] } };
@@ -41,7 +42,7 @@ export function RegistrationsDesk({ data, teams, events, perms, initialPerson, i
 
   const mailSelected = () => {
     const to = view === "teams" ? sel.selected.map((id) => `team:${id}`) : sel.selected.map((id) => `reg:${id}`);
-    router.push(`/admin/mail?to=${to.join(",")}`);
+    router.push(ap(`/admin/mail?to=${to.join(",")}`));
   };
 
   return (

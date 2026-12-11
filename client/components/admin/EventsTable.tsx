@@ -9,6 +9,7 @@ import { bulkSetOpen, duplicateEvent, setEventOpen } from "@/lib/admin/actions/e
 import { Board, Cell, Fact, Facts, RankList, Reading, Readings, Split, tally } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Badge, Button, CheckAll, Meter, SortTh, Switch, num, rupees, useAction, useQueryState, useSelection, useSort } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 export function EventsTable({ events, writable }: { events: EventRow[]; writable: boolean }) {
   const router = useRouter();
@@ -134,7 +135,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                   </td>
                 )}
                 <td>
-                  <Link href={`/admin/events/${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                  <Link href={ap(`/admin/events/${e.id}`)} className="font-medium text-parchment hover:text-[#ffd875]">
                     {e.name}
                   </Link>
                   <div className="text-[12px] text-parchment/45">
@@ -154,7 +155,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                 </td>
                 <td className="r adm-num text-parchment/75">{e.isPaidEvent ? rupees(e.fees) : "Free"}</td>
                 <td>
-                  <Link href={`/admin/registrations?event=${e.id}`} className="group block">
+                  <Link href={ap(`/admin/registrations?event=${e.id}`)} className="group block">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="adm-num text-parchment group-hover:text-[#ffd875]">{num(e.registrations)}</span>
                       <span className="adm-num text-[12px] text-parchment/45">
@@ -182,7 +183,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                       variant="ghost"
                       size="sm"
                       disabled={pending}
-                      onClick={() => run(() => duplicateEvent(e.id), { success: "Copied. It starts closed.", refresh: false, onOk: (r) => router.push(`/admin/events/${r.id}`) })}
+                      onClick={() => run(() => duplicateEvent(e.id), { success: "Copied. It starts closed.", refresh: false, onOk: (r) => router.push(ap(`/admin/events/${r.id}`)) })}
                     >
                       Duplicate
                     </Button>

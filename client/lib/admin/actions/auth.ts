@@ -9,6 +9,7 @@ import { generateOtp, hashOtp, otpExpiryDate } from "@/lib/otp";
 import { clearOtpSession, isValidDeviceId, otpSentRecently, setOtpSession, verifyOtp } from "@/lib/otp-session-store";
 import { endAdminSession, getAdmin, safeEqual, startAdminSession } from "@/lib/admin/session";
 import { audit, throttle } from "@/lib/admin/audit";
+import { MASTER_NAME } from "@/lib/admin/access";
 
 export type AuthResult = { ok: true; firstLogin?: boolean } | { ok: false; error: string };
 
@@ -123,7 +124,7 @@ export async function adminMasterKey(input: { key: string }): Promise<AuthResult
     return { ok: false, error: "That isn't the master key." };
   }
   await startAdminSession("master");
-  await audit({ email: "master key" }, "master key sign-in", await clientIp());
+  await audit({ email: MASTER_NAME }, "master key sign-in", await clientIp());
   return { ok: true };
 }
 

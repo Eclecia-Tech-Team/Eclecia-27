@@ -47,7 +47,7 @@ function Cell({ k, children, tone, title, watch }: { k: string; children: ReactN
  * fest and the few figures worth keeping in the corner of your eye. It asks the
  * server again every 30 seconds while the tab is visible.
  */
-export function StatusBar({ initial }: { initial: Pulse | null }) {
+export function StatusBar({ initial, brand }: { initial: Pulse | null; /** Shown at the left end of the strip on desktop. */ brand?: ReactNode }) {
   const [pulse, setPulse] = useState(initial);
   // null until mounted, so server and browser agree on the first paint.
   const [now, setNow] = useState<number | null>(null);
@@ -89,6 +89,7 @@ export function StatusBar({ initial }: { initial: Pulse | null }) {
 
   return (
     <div className="adm-sbar" role="status" aria-label="Live status">
+      {brand && <div className="adm-sbar-brand">{brand}</div>}
       <Cell k="IST" title="India Standard Time">
         {now ? `${day.format(t)} · ${clock.format(t)}` : "—"}
       </Cell>

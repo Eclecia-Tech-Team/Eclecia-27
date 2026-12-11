@@ -4,6 +4,7 @@ import { eventOptions, listRegistrations } from "@/lib/admin/queries";
 import { listTeams } from "@/lib/admin/teams";
 import { PageHeader } from "@/components/admin/ui";
 import { RegistrationsDesk } from "@/components/admin/RegistrationsDesk";
+import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Registrations" };
@@ -30,10 +31,10 @@ export default async function AdminRegistrationsPage({ searchParams }: { searchP
         sub="Every entry, by person or by team. Open anyone to confirm, check in, fix or cancel."
         actions={
           <>
-            <a className="adm-btn" href={`/api/admin/export/registrations?format=xlsx${exportQs ? `&${exportQs}` : ""}`}>
+            <a className="adm-btn" href={ap(`/api/admin/export/registrations?format=xlsx${exportQs ? `&${exportQs}` : ""}`)}>
               Excel
             </a>
-            <a className="adm-btn" href={`/api/admin/export/registrations?format=csv${exportQs ? `&${exportQs}` : ""}`}>
+            <a className="adm-btn" href={ap(`/api/admin/export/registrations?format=csv${exportQs ? `&${exportQs}` : ""}`)}>
               CSV
             </a>
           </>

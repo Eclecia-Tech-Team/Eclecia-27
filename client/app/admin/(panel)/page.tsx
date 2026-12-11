@@ -9,6 +9,7 @@ import { TrendChart } from "@/components/admin/charts";
 import { Cell, Fact, Rank, Reading, Split } from "@/components/admin/board";
 import { PageHeader } from "@/components/admin/ui";
 import { num, pct, rupees } from "@/lib/admin/format";
+import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
@@ -51,11 +52,11 @@ export default async function OverviewPage() {
         }
         actions={
           <>
-            <a className="adm-btn" data-size="sm" href={`/api/admin/export/registrations?format=${"xlsx"}`}>
+            <a className="adm-btn" data-size="sm" href={ap(`/api/admin/export/registrations?format=${"xlsx"}`)}>
               Export registrations
             </a>
             {!settings.registrationsOpen && (
-              <Link href="/admin/settings" className="adm-btn" data-size="sm" data-variant="primary">
+              <Link href={ap("/admin/settings")} className="adm-btn" data-size="sm" data-variant="primary">
                 Open settings
               </Link>
             )}
@@ -101,7 +102,7 @@ export default async function OverviewPage() {
           <p className="mt-3 text-[12px] text-parchment/50">Each square is one hour of one weekday, India time. Brighter means more registrations. Useful for timing a reminder mail.</p>
         </Cell>
 
-        <Cell span={8} pad={false} title={`All ${num(d.events)} events`} link={can(admin, "events") ? { href: "/admin/events", label: "Edit events" } : undefined}>
+        <Cell span={8} pad={false} title={`All ${num(d.events)} events`} link={can(admin, "events") ? { href: ap("/admin/events"), label: "Edit events" } : undefined}>
           <div className="overflow-x-auto">
             <table className="adm-table adm-matrix min-w-[700px]">
               <thead>
@@ -121,7 +122,7 @@ export default async function OverviewPage() {
                   <tr key={e.id} data-closed={!e.isActive}>
                     <td className="whitespace-nowrap">
                       <i className={`adm-dot ${e.isActive ? "text-[var(--a-ok)]" : "text-parchment/25"}`} title={e.isActive ? "Open for registration" : "Closed"} />
-                      <Link href={`/admin/registrations?event=${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                      <Link href={ap(`/admin/registrations?event=${e.id}`)} className="font-medium text-parchment hover:text-[#ffd875]">
                         {e.name}
                       </Link>
                     </td>
@@ -170,11 +171,11 @@ export default async function OverviewPage() {
 
         <div data-span="4" className="flex flex-col divide-y divide-[var(--a-line-2)]">
           <Cell title="Needs attention">
-            <Attention href="/admin/payments?status=pending" n={d.awaiting} label="Payments waiting to be confirmed" show={can(admin, "payments")} />
-            <Attention href="/admin/participants?filter=incomplete" n={d.users - d.complete} label="Accounts with an incomplete profile" show={can(admin, "participants")} />
-            <Attention href="/admin/participants?filter=unregistered" n={d.users - d.registrants} label="Accounts not registered for anything" show={can(admin, "participants")} />
-            <Attention href="/admin/events?show=closed" n={d.events - d.open} label="Events closed for registration" show={can(admin, "events")} />
-            <Attention href="/admin/ambassadors?status=pending" n={d.ambassadors - d.activeAmbassadors} label="Ambassadors not active yet" show={can(admin, "ambassadors")} />
+            <Attention href={ap("/admin/payments?status=pending")} n={d.awaiting} label="Payments waiting to be confirmed" show={can(admin, "payments")} />
+            <Attention href={ap("/admin/participants?filter=incomplete")} n={d.users - d.complete} label="Accounts with an incomplete profile" show={can(admin, "participants")} />
+            <Attention href={ap("/admin/participants?filter=unregistered")} n={d.users - d.registrants} label="Accounts not registered for anything" show={can(admin, "participants")} />
+            <Attention href={ap("/admin/events?show=closed")} n={d.events - d.open} label="Events closed for registration" show={can(admin, "events")} />
+            <Attention href={ap("/admin/ambassadors?status=pending")} n={d.ambassadors - d.activeAmbassadors} label="Ambassadors not active yet" show={can(admin, "ambassadors")} />
           </Cell>
 
           <Cell title="From account to gate" meta="people, then entries">
@@ -204,7 +205,7 @@ export default async function OverviewPage() {
           {!d.colleges.length && <p className="text-[12.5px] text-parchment/50">No registrations yet.</p>}
         </Cell>
 
-        <Cell span={4} title="Ambassadors bringing people in" meta={`${num(d.referred)} referred entries`} link={can(admin, "ambassadors") ? { href: "/admin/ambassadors", label: "All" } : undefined}>
+        <Cell span={4} title="Ambassadors bringing people in" meta={`${num(d.referred)} referred entries`} link={can(admin, "ambassadors") ? { href: ap("/admin/ambassadors"), label: "All" } : undefined}>
           {d.topRefs.map((r) => (
             <Rank key={r.code} label={`${r.name}${r.college ? ` · ${r.college}` : ""}`} n={r.n} of={maxRef} note={r.code} bar />
           ))}
@@ -231,7 +232,7 @@ export default async function OverviewPage() {
           </dl>
         </Cell>
 
-        <Cell span={6} pad={false} title="Latest registrations" link={{ href: "/admin/registrations", label: "All registrations" }}>
+        <Cell span={6} pad={false} title="Latest registrations" link={{ href: ap("/admin/registrations"), label: "All registrations" }}>
           <ul className="adm-feed">
             {d.recentRegs.map((r) => (
               <li key={r.id}>
@@ -246,7 +247,7 @@ export default async function OverviewPage() {
           </ul>
         </Cell>
 
-        <Cell span={6} pad={false} title="What admins did" link={canManageAdmins(admin) ? { href: "/admin/activity", label: "Full log" } : undefined}>
+        <Cell span={6} pad={false} title="What admins did" link={canManageAdmins(admin) ? { href: ap("/admin/activity"), label: "Full log" } : undefined}>
           <ul className="adm-feed">
             {d.activity.map((a) => (
               <li key={a.id}>

@@ -8,6 +8,7 @@ import { FilterBar, useGrouped } from "./FilterBar";
 import { PersonDrawer, type PersonPerms } from "./PersonDrawer";
 import { TeamDrawer } from "./TeamDrawer";
 import { Badge, Button, CheckAll, Empty, Initial, Pager, SortTh, fmtDay, num, pct, useQueryState, useSelection, useSort } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 type Data = { total: number; page: number; pages: number; rows: ParticipantRow[] };
 type Totals = { total: number; complete: number; unverified: number; google: number; thisWeek: number; registered: number; days: number[]; collegeCount: number; colleges: { name: string; n: number }[]; streams: { name: string; n: number }[] };
@@ -151,7 +152,7 @@ export function ParticipantsDesk({ data, totals, perms, initialPerson }: { data:
         <div className="adm-bulk">
           <span className="adm-num text-[13px] text-parchment/80">{sel.selected.length} selected</span>
           {perms.mail && (
-            <Button size="sm" variant="primary" onClick={() => router.push(`/admin/mail?to=${sel.selected.map((id) => `person:${id}`).join(",")}`)}>
+            <Button size="sm" variant="primary" onClick={() => router.push(ap(`/admin/mail?to=${sel.selected.map((id) => `person:${id}`).join(",")}`))}>
               Email them
             </Button>
           )}

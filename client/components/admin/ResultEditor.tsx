@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PLACE_LABEL, RESULT_PLACES, type ResultPlace } from "@/lib/admin/result-places";
 import { saveResult, type ResultInput } from "@/lib/admin/actions/results";
 import { Badge, Button, PageHeader, useAction } from "./ui";
+import { ap } from "@/lib/admin/path";
 
 type Entry = ResultInput["entries"][number] & { names: string[] };
 type Data = {
@@ -37,7 +38,7 @@ export function ResultEditor({ data, writable }: { data: Data; writable: boolean
 
   return (
     <div className="max-w-3xl pb-10">
-      <Link href="/admin/results" className="adm-label hover:text-gold">
+      <Link href={ap("/admin/results")} className="adm-label hover:text-gold">
         ← Results
       </Link>
       <div className="mt-3">

@@ -3,6 +3,7 @@ import { eventOptions, listEvents } from "@/lib/admin/queries";
 import { Board, Cell, Reading, Readings } from "@/components/admin/board";
 import { PageHeader } from "@/components/admin/ui";
 import { CheckInDesk } from "@/components/admin/CheckInDesk";
+import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Check-in" };
@@ -42,7 +43,7 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
                     {gate.map((e) => (
                       <tr key={e.id}>
                         <td className="whitespace-nowrap">
-                          <a href={`/admin/checkin?event=${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                          <a href={ap(`/admin/checkin?event=${e.id}`)} className="font-medium text-parchment hover:text-[#ffd875]">
                             {e.name}
                           </a>
                         </td>

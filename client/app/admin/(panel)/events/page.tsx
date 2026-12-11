@@ -4,6 +4,7 @@ import { can } from "@/lib/admin/access";
 import { listEvents } from "@/lib/admin/queries";
 import { Empty, PageHeader } from "@/components/admin/ui";
 import { EventsTable } from "@/components/admin/EventsTable";
+import { ap } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Events" };
@@ -20,7 +21,7 @@ export default async function AdminEventsPage() {
         sub="Everything a participant sees on an event's page: details, schedule, rules, fees and whether registration is open."
         actions={
           writable && (
-            <Link href="/admin/events/new" className="adm-btn" data-variant="primary">
+            <Link href={ap("/admin/events/new")} className="adm-btn" data-variant="primary">
               New event
             </Link>
           )
