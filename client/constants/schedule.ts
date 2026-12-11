@@ -21,6 +21,15 @@ export type FestDay = (typeof FEST_DAYS)[number];
 
 export const isFestDate = (v: string) => FEST_DAYS.some((d) => d.date === v);
 
+/**
+ * The scheduleDate of an event that runs across the whole fest rather than in one slot (a photo
+ * exhibition, a drop-in contest). It has no start or end time; the site shows it on every day.
+ */
+export const ALL_FEST = "all";
+export const isAllFest = (v?: string | null) => v === ALL_FEST;
+/** "15–17 Jan 2027", from FEST_DAYS: short, so it holds one line beside the event's art. */
+export const FEST_SPAN = `${FEST_DAYS[0].day}–${FEST_DAYS[FEST_DAYS.length - 1].day} Jan ${FEST_DAYS[0].date.slice(0, 4)}`;
+
 /** 24-hour "HH:MM". */
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -60,9 +69,11 @@ type When = { scheduleDate?: string | null; startTime?: string | null; endTime?:
 
 /**
  * Display text for an event's day and time, built from the structured fields:
- * { date: "16 January 2027", time: "2:30 PM – 4:00 PM" }. Null = not announced.
+ * { date: "16 January 2027", time: "2:30 PM – 4:00 PM" }. Null = not announced. An all-fest
+ * event reads { date: "15–17 Jan 2027", time: "Open all three days" }.
  */
 export function whenText(e: When) {
+  if (isAllFest(e.scheduleDate)) return { date: FEST_SPAN, time: "Open all three days" };
   const date = e.scheduleDate && isFestDate(e.scheduleDate) ? longDate(e.scheduleDate) : null;
   const start = date && e.startTime && TIME_RE.test(e.startTime) ? minutesOf(e.startTime) : null;
   const end = start !== null && e.endTime && TIME_RE.test(e.endTime) ? minutesOf(e.endTime) : null;

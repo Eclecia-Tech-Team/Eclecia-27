@@ -65,7 +65,7 @@ export function HeroChart({ event, format, entry }: { event: PageEvent; format: 
           {f.note && <dd className="ev-chart-note">{f.note}</dd>}
           {/* Phones: the date as a leaf of the fest's calendar (the plain lines above are hidden there). */}
           {f.id === "when" && leaf && (
-            <dd className="ev-chart-leaf">
+            <dd className="ev-chart-leaf" data-range={leaf.range ? "" : undefined}>
               <span className="ev-leaf-month">{leaf.month}</span>
               <span className="ev-leaf-day">{leaf.day}</span>
               <span className="ev-leaf-year">
@@ -90,19 +90,27 @@ export function HeroChart({ event, format, entry }: { event: PageEvent; format: 
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
-/** "15 January 2027" → its parts and weekday for the calendar leaf; null for anything else (then the plain line shows). */
+/**
+ * "15 January 2027" → its parts and weekday for the calendar leaf. An event open all fest
+ * ("15–17 January 2027") gets a range leaf: "15–17", "Fri–Sun". Null for anything else (then the
+ * plain line shows).
+ */
 function calendarLeaf(date: string) {
-  const m = /^(\d{1,2})\s+([A-Za-z]{3,})\.?\s+(\d{4})$/.exec(date.trim());
+  const m = /^(\d{1,2})(?:\s*[–-]\s*(\d{1,2}))?\s+([A-Za-z]{3,})\.?\s+(\d{4})$/.exec(date.trim());
   if (!m) return null;
-  const month = MONTHS.findIndex((name) => name.startsWith(m[2].toLowerCase().slice(0, 3)));
+  const month = MONTHS.findIndex((name) => name.startsWith(m[3].toLowerCase().slice(0, 3)));
   if (month < 0) return null;
-  const when = new Date(Date.UTC(Number(m[3]), month, Number(m[1])));
-  if (when.getUTCDate() !== Number(m[1])) return null;
+  const at = (d: string) => new Date(Date.UTC(Number(m[4]), month, Number(d)));
+  const from = at(m[1]);
+  const to = m[2] ? at(m[2]) : null;
+  if (from.getUTCDate() !== Number(m[1]) || (to && (to.getUTCDate() !== Number(m[2]) || to <= from))) return null;
+  const weekday = (d: Date, style: "long" | "short") => d.toLocaleDateString("en-GB", { weekday: style, timeZone: "UTC" });
   return {
-    day: m[1],
+    day: to ? `${m[1]}\u2013${m[2]}` : m[1],
     month: MONTHS[month][0].toUpperCase() + MONTHS[month].slice(1),
-    year: m[3],
-    weekday: when.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }),
+    year: m[4],
+    weekday: to ? `${weekday(from, "short")}\u2013${weekday(to, "short")}` : weekday(from, "long"),
+    range: Boolean(to),
   };
 }
 

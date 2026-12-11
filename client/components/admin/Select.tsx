@@ -40,6 +40,8 @@ export function Select({
   const trigger = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  /** When the list last closed on an outside press (see the trigger's onClick). */
+  const closedAt = useRef(0);
 
   const current = options.find((o) => o.value === value);
   const searchable = search ?? options.length > 8;
@@ -76,7 +78,10 @@ export function Select({
     if (!open) return;
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!pop.current?.contains(t) && !trigger.current?.contains(t)) close(false);
+      if (!pop.current?.contains(t) && !trigger.current?.contains(t)) {
+        closedAt.current = e.timeStamp;
+        close(false);
+      }
     };
     // The page scrolling would leave the list floating: close it (scrolling inside the list is fine).
     const scrolled = (e: Event) => !pop.current?.contains(e.target as Node) && close(false);
@@ -137,7 +142,13 @@ export function Select({
         aria-controls={open ? `${id}-list` : undefined}
         aria-label={ariaLabel}
         disabled={disabled}
-        onClick={() => (open ? close() : openList())}
+        onClick={(e) => {
+          // Fields sit inside a <label>, which forwards any click in it to this button. A press
+          // just outside the open list closes it, and that forwarded click must not reopen it.
+          if (!open && e.timeStamp - closedAt.current < 400) return;
+          if (open) close();
+          else openList();
+        }}
         onKeyDown={keys}
       >
         <span className={current && current.label ? "adm-select-value" : "adm-select-placeholder"}>{current?.label || placeholder || "Choose…"}</span>
@@ -153,6 +164,11 @@ export function Select({
           data-up={pos.bottom !== undefined ? "" : undefined}
           style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }}
           onKeyDown={keys}
+          // Clicks in the list must not reach the surrounding <label>, which would press the trigger
+          // again and reopen the list just picked from.
+          onClick={(e) => {
+            if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
+          }}
         >
           {searchable && (
             <input

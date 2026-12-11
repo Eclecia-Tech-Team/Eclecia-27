@@ -154,7 +154,7 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                       {day.weekday}, {day.day} January
                     </h2>
                     <div className="sch-daycount flex items-center gap-3 font-taiganja text-[9.5px] uppercase tracking-[0.24em] text-[#c4bba7] md:text-[11px] md:tracking-[0.26em]">
-                      {day.timed.length + day.untimed.length} events
+                      {day.timed.length + day.untimed.length + data.allFest.length} events
                       {unrevealed && (
                         <>
                           <span aria-hidden className="h-3 w-px bg-gold/40" />
@@ -214,6 +214,7 @@ export function ScheduleView({ data, nowMs }: { data: ScheduleData; nowMs: numbe
                   </div>
 
                   <Untimed events={day.untimed} venueName={venueName} indent={view === "timeline"} unrevealed={unrevealed} />
+                  <AllFest events={data.allFest} open={live} indent={view === "timeline"} />
                 </section>
 
                 {view === "timeline" && today && (
@@ -324,6 +325,40 @@ function DayTab({ d, selected, isToday, onPick }: { d: ScheduleDay; selected: bo
       </span>
       {isToday && <LiveTag className="-mt-0.5 !px-3.5 !text-[8px]">Today</LiveTag>}
     </button>
+  );
+}
+
+/**
+ * Events open across the whole fest (an exhibition, a drop-in contest): a row at the foot of
+ * every day, under the timeline, since they take no slot in it. During the fest they read
+ * "Open now".
+ */
+function AllFest({ events, open, indent }: { events: ScheduleEvent[]; open: boolean; indent: boolean }) {
+  if (!events.length) return null;
+  return (
+    <div className={`mt-9 ${indent ? "md:pl-[140px]" : ""}`}>
+      <div className="flex items-center gap-3.5">
+        <p className="font-taiganja text-[9.5px] uppercase tracking-[0.24em] text-gold md:text-[11px] md:tracking-[0.26em]">All three days · drop in anytime</p>
+        <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-gold/45 to-transparent" />
+      </div>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        {events.map((e) => (
+          <TransitionLink key={e.slug} href={`/events/${e.slug}`} className="block">
+            <span className="sch-card flex items-center gap-3.5 py-2.5 pl-2.5 pr-6">
+              <Medallion art={e.art} state={open ? "now" : undefined} className="h-[52px] w-[52px] md:h-[58px] md:w-[58px]" />
+              <span>
+                <span className="block font-taiganja text-[8.5px] uppercase tracking-[0.2em] text-[#c9a86a] md:text-[9.5px]">
+                  {e.world}
+                  {e.kind && ` · ${e.kind}`}
+                </span>
+                <span className="sch-name mt-0.5 block font-display text-[22px] font-semibold leading-[1.05] md:text-[25px]">{e.name}</span>
+                <span className="mt-0.5 block text-[12px] text-parchment/60 md:text-[13px]">{open ? "Open now · all day" : "Open all three days"}</span>
+              </span>
+            </span>
+          </TransitionLink>
+        ))}
+      </div>
+    </div>
   );
 }
 

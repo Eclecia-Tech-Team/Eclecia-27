@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { EVENT_CATEGORIES, categoryLabel } from "@/constants/event-categories";
-import { FEST_DAYS, durationLabel, minutesOf } from "@/constants/schedule";
+import { ALL_FEST, FEST_DAYS, durationLabel, isAllFest, minutesOf } from "@/constants/schedule";
 import { slugify, type EventInput } from "@/lib/admin/event-input";
 import { deleteEvent, saveEvent } from "@/lib/admin/actions/events";
 import { Button, ConfirmButton, Field, PageHeader, SwitchRow, toast, useAction } from "./ui";
@@ -287,16 +287,21 @@ function WhenAndWhere({
 }) {
   const patch = (p: Partial<EventInput>) => setE((cur) => ({ ...cur, ...p }));
   const length = e.startTime && e.endTime ? minutesOf(e.endTime) - minutesOf(e.startTime) : null;
+  const allFest = isAllFest(e.scheduleDate);
 
   return (
     <Card title="When and where">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Day" hint="Fest time (IST).">
+        <Field label="Day" hint={allFest ? "Runs across the fest with no fixed slot, e.g. an exhibition. Shown on every day." : "Fest time (IST)."}>
           <Select
             value={e.scheduleDate}
             ariaLabel="Day"
-            onChange={(day) => patch(day ? { scheduleDate: day } : { scheduleDate: "", startTime: "", endTime: "" })}
-            options={[{ value: "", label: "To be announced" }, ...FEST_DAYS.map((d) => ({ value: d.date, label: `${d.weekday}, ${d.day} January` }))]}
+            onChange={(day) => patch(day && !isAllFest(day) ? { scheduleDate: day } : { scheduleDate: day, startTime: "", endTime: "" })}
+            options={[
+              { value: "", label: "To be announced" },
+              ...FEST_DAYS.map((d) => ({ value: d.date, label: `${d.weekday}, ${d.day} January` })),
+              { value: ALL_FEST, label: "All three days" },
+            ]}
           />
         </Field>
         <Field label="Venue" hint="Type it the way it should appear. Venues used on other events are suggested.">
@@ -314,12 +319,12 @@ function WhenAndWhere({
             ))}
           </datalist>
         </Field>
-        <Field label="Starts" hint={e.scheduleDate ? "Leave empty if the time isn't fixed yet." : "Pick the day first."}>
+        <Field label="Starts" hint={allFest ? "No times: it's open all three days." : e.scheduleDate ? "Leave empty if the time isn't fixed yet." : "Pick the day first."}>
           <input
             type="time"
             className="adm-input [color-scheme:dark]"
             value={e.startTime}
-            disabled={!e.scheduleDate}
+            disabled={!e.scheduleDate || allFest}
             onChange={(ev) => patch(ev.target.value ? { startTime: ev.target.value } : { startTime: "", endTime: "" })}
           />
         </Field>
@@ -332,7 +337,7 @@ function WhenAndWhere({
             onChange={(ev) => patch({ endTime: ev.target.value })}
           />
         </Field>
-        {!e.endTime && (
+        {!e.endTime && !allFest && (
           <Field label="Duration" hint="e.g. 3 hours. Worked out for you once there's an end time." className="sm:col-span-2">
             <input className="adm-input" value={known(e.duration) ? e.duration : ""} placeholder="TBA" onChange={(ev) => patch({ duration: ev.target.value })} />
           </Field>

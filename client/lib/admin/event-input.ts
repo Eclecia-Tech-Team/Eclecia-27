@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EVENT_CATEGORIES } from "@/constants/event-categories";
-import { TIME_RE, durationLabel, isFestDate, minutesOf } from "@/constants/schedule";
+import { TIME_RE, durationLabel, isAllFest, isFestDate, minutesOf } from "@/constants/schedule";
 
 const text = (max: number) => z.string().trim().max(max);
 const url = z
@@ -24,8 +24,8 @@ export const eventInput = z
     description: z.string().trim().min(1, "Write a description").max(2000),
     duration: text(60),
     venue: text(120),
-    // Structured schedule; "" = to be announced.
-    scheduleDate: z.string().refine((v) => v === "" || isFestDate(v), "Pick one of the fest days"),
+    // Structured schedule; "" = to be announced, ALL_FEST = runs all three days (no times).
+    scheduleDate: z.string().refine((v) => v === "" || isFestDate(v) || isAllFest(v), "Pick one of the fest days"),
     startTime: z.string().refine((v) => v === "" || TIME_RE.test(v), "Times look like 14:30"),
     endTime: z.string().refine((v) => v === "" || TIME_RE.test(v), "Times look like 14:30"),
     banner: url,
@@ -50,16 +50,17 @@ export const eventInput = z
   .refine((e) => !e.endTime || e.startTime, "Set a start time before the end time")
   .refine((e) => !e.startTime || !e.endTime || minutesOf(e.endTime) > minutesOf(e.startTime), "The end time must be after the start time")
   .transform((e) => {
-    const start = e.startTime ? minutesOf(e.startTime) : null;
-    const end = e.endTime ? minutesOf(e.endTime) : null;
+    const allFest = isAllFest(e.scheduleDate);
+    const start = e.startTime && !allFest ? minutesOf(e.startTime) : null;
+    const end = e.endTime && !allFest ? minutesOf(e.endTime) : null;
     return {
       ...e,
       scheduleDate: e.scheduleDate || null,
-      startTime: e.startTime || null,
-      endTime: e.endTime || null,
+      startTime: allFest ? null : e.startTime || null,
+      endTime: allFest ? null : e.endTime || null,
       // Required by the schema; "TBA" reads as "To be announced" on the site.
       // Day and time text is built from the structured fields when read (whenText).
-      duration: start !== null && end !== null ? durationLabel(end - start) : e.duration || "TBA",
+      duration: allFest ? "All 3 days" : start !== null && end !== null ? durationLabel(end - start) : e.duration || "TBA",
       venue: e.venue || "TBA",
     };
   })

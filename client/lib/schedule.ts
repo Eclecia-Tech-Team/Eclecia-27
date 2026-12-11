@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { ATLAS_CATEGORIES, atlasArt } from "@/constants/events";
-import { FEST_DAYS, isFestDate, minutesOf, TIME_RE, type FestDay } from "@/constants/schedule";
+import { FEST_DAYS, isAllFest, isFestDate, minutesOf, TIME_RE, type FestDay } from "@/constants/schedule";
 import { getAtlasCategories } from "@/lib/events";
 import Event from "@/lib/models/Events";
 import connect from "@/lib/mongoose";
@@ -40,6 +40,8 @@ export interface ScheduleData {
   days: ScheduleDay[];
   /** No day yet. */
   unscheduled: ScheduleEvent[];
+  /** Open across all three days, no fixed slot (an exhibition, a drop-in contest). */
+  allFest: ScheduleEvent[];
   /** Every venue in use, in display order: the fixed list first, then any typed by hand. */
   venues: { key: string; name: string }[];
   /** Whether anything has a day yet. Before that, the page shows the line-up instead. */
@@ -95,6 +97,7 @@ export function buildSchedule(records: EventRecord[], atlas: AtlasWorld[], readA
 
   const days: ScheduleDay[] = FEST_DAYS.map((d) => ({ date: d.date, roman: d.roman, day: d.day, weekday: d.weekday, short: d.short, timed: [], untimed: [] }));
   const unscheduled: ScheduleEvent[] = [];
+  const allFest: ScheduleEvent[] = [];
 
   for (const r of records) {
     const worldId = worldIdOf(r.category);
@@ -112,7 +115,8 @@ export function buildSchedule(records: EventRecord[], atlas: AtlasWorld[], readA
       end: start !== null && endRaw !== null && endRaw > start ? endRaw : null,
     };
     const day = r.scheduleDate && isFestDate(r.scheduleDate) ? days.find((d) => d.date === r.scheduleDate) : undefined;
-    if (!day) unscheduled.push(event);
+    if (isAllFest(r.scheduleDate)) allFest.push({ ...event, start: null, end: null });
+    else if (!day) unscheduled.push(event);
     else if (start === null) day.untimed.push(event);
     else day.timed.push(event);
   }
@@ -128,12 +132,14 @@ export function buildSchedule(records: EventRecord[], atlas: AtlasWorld[], readA
     d.untimed.sort((a, b) => rank(a) - rank(b) || byName(a, b));
   }
   unscheduled.sort((a, b) => a.world.localeCompare(b.world) || byName(a, b));
+  allFest.sort(byName);
 
   return {
     days,
     unscheduled,
+    allFest,
     venues,
-    announced: days.some((d) => d.timed.length + d.untimed.length > 0),
+    announced: allFest.length > 0 || days.some((d) => d.timed.length + d.untimed.length > 0),
     totalEvents: records.length,
     worlds: atlas
       .filter((w) => w.events.length)
