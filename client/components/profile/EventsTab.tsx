@@ -14,8 +14,9 @@ import { ART, Medallion } from "@/components/schedule/bits";
 import "@/styles/schedule.css";
 
 // "15 January 2027" -> "15 Jan"
+// "16 January 2027" -> "16 Jan"; "15–17 January 2027" -> "15–17 Jan".
 const shortDate = (d: string) => {
-  const m = d.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*/);
+  const m = d.match(/(\d{1,2}(?:–\d{1,2})?)\s+([A-Za-z]{3})[a-z]*/);
   return m ? `${m[1]} ${m[2]}` : d;
 };
 

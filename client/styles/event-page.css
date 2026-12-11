@@ -475,6 +475,10 @@
   .ev-leaf-year { display: block; margin-top: 2px; font-family: var(--font-cormorant), Georgia, serif; font-size: 15px; font-style: italic; color: rgba(236, 228, 210, 0.85); }
   .ev-leaf-time { position: relative; display: block; margin-top: 9px; padding-top: 9px; font-family: var(--font-cormorant), Georgia, serif; font-size: min(15.5px, 3.7vw); font-weight: 600; line-height: 1.2; white-space: nowrap; letter-spacing: -0.01em; color: #f6eedb; }
   .ev-leaf-time::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 1px; background: rgba(240, 201, 109, 0.45); }
+  /* An event open all fest: "15–17" is twice as wide as a single day, and its line under it
+     ("Open all three days") may take two lines. */
+  .ev-chart-leaf[data-range] .ev-leaf-day { font-size: clamp(40px, 12vw, 52px) !important; line-height: 1; letter-spacing: -0.02em; }
+  .ev-chart-leaf[data-range] .ev-leaf-time { white-space: normal; }
 
   /* Where, format, entry: a row of three with fading hairlines between. */
   .ev-chart-fact:is([data-f="where"], [data-f="format"], [data-f="entry"]) { margin-top: 26px; }
