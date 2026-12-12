@@ -20,7 +20,7 @@ SUBJECT: <one line, under 90 characters>
 
 /** Draft a subject and body from a short brief. Off unless ANTHROPIC_API_KEY is set. */
 export async function draftMail(input: { brief: string; placeholders: string[]; audience: string; current?: string }): Promise<ActionResult<{ subject: string; body: string }>> {
-  const g = await guard("mail");
+  const g = await guard("mail", true);
   if (!g.ok) return g;
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "AI drafting isn't set up. Add ANTHROPIC_API_KEY to the hosting environment." };
   const brief = String(input.brief ?? "").trim();

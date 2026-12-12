@@ -7,7 +7,7 @@ import AdminUser from "@/lib/models/AdminUser";
 import { sendAdminOtpEmail } from "@/lib/auth-mail";
 import { generateOtp, hashOtp, otpExpiryDate } from "@/lib/otp";
 import { clearOtpSession, isValidDeviceId, otpSentRecently, setOtpSession, verifyOtp } from "@/lib/otp-session-store";
-import { endAdminSession, getAdmin, safeEqual, startAdminSession } from "@/lib/admin/session";
+import { endAdminSession, getAdmin, getLockedAdmin, safeEqual, setAdminLock, startAdminSession } from "@/lib/admin/session";
 import { audit, throttle } from "@/lib/admin/audit";
 
 export type AuthResult = { ok: true; firstLogin?: boolean } | { ok: false; error: string };
@@ -135,4 +135,47 @@ export async function adminLogout() {
     await AdminUser.updateOne({ _id: admin.id }, { $inc: { sessionVersion: 1 } });
   }
   await endAdminSession();
+}
+
+/** Wrong unlock tries before the locked session is ended and a full sign-in is needed. */
+const UNLOCK_TRIES = 5;
+
+/** Locks this browser's panel: everything stays signed in but closed until unlocked. */
+export async function lockAdmin(): Promise<void> {
+  if (await getAdmin()) await setAdminLock(true);
+}
+
+/**
+ * Unlocks with the same secret used to get in: the master key for a master-key
+ * session, otherwise the account's password (no email, no code). Five wrong
+ * tries end the session altogether.
+ */
+export async function unlockAdmin(input: { secret: string }): Promise<AuthResult> {
+  const who = await getLockedAdmin();
+  if (!who) return { ok: false, error: "This session has ended. Sign in again." };
+  const given = typeof input.secret === "string" ? input.secret : "";
+  if (!given) return { ok: false, error: who.id === "master" ? "Enter the master key." : "Enter your password." };
+
+  const key = `admin-unlock:${who.id}|${await clientIp()}`;
+  let right = false;
+  if (who.id === "master") {
+    const expected = process.env.ADMIN_MASTER_KEY;
+    right = Boolean(expected) && safeEqual(given.trim(), expected!);
+  } else {
+    await connect();
+    const user = await AdminUser.findById(who.id);
+    right = Boolean(user && (await user.comparePassword(given)));
+  }
+  if (!right) {
+    await throttle.hit(key, WINDOW_MIN);
+    if (await throttle.blocked(key, UNLOCK_TRIES)) {
+      await throttle.clear(key);
+      await endAdminSession();
+      return { ok: false, error: "Too many wrong tries, so you've been signed out. Sign in again." };
+    }
+    return { ok: false, error: who.id === "master" ? "That isn't the master key." : "That isn't your password." };
+  }
+  await throttle.clear(key);
+  await setAdminLock(false);
+  return { ok: true };
 }

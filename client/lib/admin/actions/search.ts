@@ -7,7 +7,8 @@ import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
 import CampusAmbassador from "@/lib/models/CampusAmbassador";
 import { getAdmin } from "@/lib/admin/session";
-import { can } from "@/lib/admin/access";
+import { can, eventScope } from "@/lib/admin/access";
+import { adminPath } from "@/lib/admin/path";
 
 export interface SearchHit {
   kind: "event" | "person" | "team" | "registration" | "ambassador";
@@ -31,31 +32,36 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
 
   const jobs: Promise<void>[] = [];
   if (can(admin, "events")) {
+    const scope = eventScope(admin);
     jobs.push(
-      Event.find({ $or: [{ eventName: re }, { slug: re }, { kind: re }] })
+      Event.find({ $or: [{ eventName: re }, { slug: re }, { kind: re }], ...(scope ? { _id: { $in: scope } } : {}) })
         .select("eventName category")
         .limit(5)
         .lean<{ _id: unknown; eventName: string; category: string }[]>()
-        .then((rows) => void rows.forEach((e) => hits.push({ kind: "event", id: String(e._id), title: e.eventName, sub: e.category, href: `/admin/events/${e._id}` }))),
+        .then((rows) => void rows.forEach((e) => hits.push({ kind: "event", id: String(e._id), title: e.eventName, sub: e.category, href: `${adminPath()}/events/${e._id}` }))),
     );
   }
+  const scope = eventScope(admin);
+  // Event POCs find only people and entries in their own events.
+  const inEvents = scope ? { eventId: { $in: scope } } : {};
+  const scopedPeople = scope ? { _id: { $in: await Registration.distinct("participant", inEvents) } } : {};
   if (can(admin, "participants") || can(admin, "registrations")) {
     jobs.push(
-      User.find({ $or: [{ fullName: re }, { username: re }, { email: re }, { phoneNumber: re }] })
+      User.find({ ...scopedPeople, $or: [{ fullName: re }, { username: re }, { email: re }, { phoneNumber: re }] })
         .select("fullName username email")
         .limit(6)
         .lean<{ _id: unknown; fullName?: string; username: string; email: string }[]>()
-        .then((rows) => void rows.forEach((u) => hits.push({ kind: "person", id: String(u._id), title: u.fullName || u.username, sub: u.email, href: `/admin/participants?person=${u._id}` }))),
+        .then((rows) => void rows.forEach((u) => hits.push({ kind: "person", id: String(u._id), title: u.fullName || u.username, sub: u.email, href: scope ? `${adminPath()}/registrations?person=${u._id}` : `${adminPath()}/participants?person=${u._id}` }))),
     );
   }
   if (can(admin, "registrations") || can(admin, "payments")) {
     jobs.push(
-      Team.find({ $or: [{ teamName: re }, { teamCode: re }] })
+      Team.find({ ...inEvents, $or: [{ teamName: re }, { teamCode: re }] })
         .select("teamName teamCode")
         .limit(5)
         .lean<{ _id: unknown; teamName?: string; teamCode: string }[]>()
-        .then((rows) => void rows.forEach((t) => hits.push({ kind: "team", id: String(t._id), title: t.teamName || t.teamCode, sub: t.teamCode, href: `/admin/registrations?view=teams&team=${t._id}` }))),
-      Registration.find({ registrationCode: re })
+        .then((rows) => void rows.forEach((t) => hits.push({ kind: "team", id: String(t._id), title: t.teamName || t.teamCode, sub: t.teamCode, href: `${adminPath()}/registrations?view=teams&team=${t._id}` }))),
+      Registration.find({ ...inEvents, registrationCode: re })
         .select("registrationCode participant eventId")
         .populate("participant", "fullName username")
         .populate("eventId", "eventName")
@@ -68,7 +74,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
               id: String(r._id),
               title: r.registrationCode,
               sub: `${r.participant?.fullName || r.participant?.username || "?"} · ${r.eventId?.eventName ?? "?"}`,
-              href: `/admin/registrations?q=${encodeURIComponent(r.registrationCode)}`,
+              href: `${adminPath()}/registrations?q=${encodeURIComponent(r.registrationCode)}`,
             }),
           ),
         ),
@@ -80,7 +86,7 @@ export async function globalSearch(input: string): Promise<SearchHit[]> {
         .select("name ambassadorCode college")
         .limit(5)
         .lean<{ _id: unknown; name: string; ambassadorCode: string; college: string }[]>()
-        .then((rows) => void rows.forEach((a) => hits.push({ kind: "ambassador", id: String(a._id), title: a.name, sub: `${a.ambassadorCode} · ${a.college}`, href: `/admin/ambassadors?q=${encodeURIComponent(a.ambassadorCode)}` }))),
+        .then((rows) => void rows.forEach((a) => hits.push({ kind: "ambassador", id: String(a._id), title: a.name, sub: `${a.ambassadorCode} · ${a.college}`, href: `${adminPath()}/ambassadors?q=${encodeURIComponent(a.ambassadorCode)}` }))),
     );
   }
   await Promise.all(jobs);

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import connect from "@/lib/mongoose";
 import AdminUser from "@/lib/models/AdminUser";
-import { can, canManageAdmins, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
+import { can, canManageAdmins, normalizeRole, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
 
 const COOKIE = "ecl_admin";
 const MAX_AGE_SEC = 12 * 60 * 60;
@@ -32,29 +32,46 @@ const masterVersion = () => crypto.createHash("sha256").update(`v:${process.env.
  */
 export async function startAdminSession(id: string, version: number | string = 0) {
   const v = id === "master" ? masterVersion() : version;
-  const body = Buffer.from(JSON.stringify({ id, v, exp: Math.floor(Date.now() / 1000) + MAX_AGE_SEC })).toString("base64url");
+  await writeToken({ id, v, exp: Math.floor(Date.now() / 1000) + MAX_AGE_SEC });
+}
+
+type Token = { id: string; v: unknown; exp: number; /** Locked: signed in, but nothing opens until the password (or master key) is given again. */ l?: 1 };
+
+async function writeToken(t: Token) {
+  const body = Buffer.from(JSON.stringify(t)).toString("base64url");
   (await cookies()).set(COOKIE, `${body}.${sign(body)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/",
-    maxAge: MAX_AGE_SEC,
+    maxAge: Math.max(1, t.exp - Math.floor(Date.now() / 1000)),
   });
+}
+
+/**
+ * Locks or unlocks this browser's session. The flag is inside the signed
+ * cookie, so it can't be cleared from the browser; the session keeps its
+ * original expiry either way.
+ */
+export async function setAdminLock(locked: boolean) {
+  const t = readToken((await cookies()).get(COOKIE)?.value);
+  if (!t) return;
+  await writeToken({ id: t.id, v: t.v, exp: t.exp, ...(locked ? { l: 1 as const } : {}) });
 }
 
 export async function endAdminSession() {
   (await cookies()).delete(COOKIE);
 }
 
-function readToken(token: string | undefined): { id: string; v: unknown } | null {
+function readToken(token: string | undefined): Token | null {
   if (!token) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig || !safeEqual(sig, sign(body))) return null;
   try {
-    const data = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { id?: unknown; v?: unknown; exp?: unknown };
+    const data = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as { id?: unknown; v?: unknown; exp?: unknown; l?: unknown };
     if (typeof data.id !== "string" || typeof data.exp !== "number") return null;
     if (data.exp <= Math.floor(Date.now() / 1000)) return null;
-    return { id: data.id, v: data.v };
+    return { id: data.id, v: data.v, exp: data.exp, ...(data.l === 1 ? { l: 1 as const } : {}) };
   } catch {
     return null;
   }
@@ -66,20 +83,33 @@ function readToken(token: string | undefined): { id: string; v: unknown } | null
  */
 export const getAdmin = cache(async (): Promise<AdminIdentity | null> => {
   const token = readToken((await cookies()).get(COOKIE)?.value);
-  if (!token) return null;
+  if (!token || token.l) return null;
+  return resolve(token);
+});
+
+/** Whose panel is locked in this browser, or null when it isn't locked. */
+export const getLockedAdmin = cache(async (): Promise<AdminIdentity | null> => {
+  const token = readToken((await cookies()).get(COOKIE)?.value);
+  if (!token?.l) return null;
+  return resolve(token);
+});
+
+async function resolve(token: Token): Promise<AdminIdentity | null> {
   const { id } = token;
   if (id === "master") {
     if (!process.env.ADMIN_MASTER_KEY || token.v !== masterVersion()) return null;
-    return { id: "master", email: "master key", role: "master", areas: [] };
+    return { id: "master", email: "master key", role: "master", events: [] };
   }
   if (!/^[a-f\d]{24}$/i.test(id)) return null;
   await connect();
   const user = await AdminUser.findById(id)
-    .select("email role areas sessionVersion")
-    .lean<{ email: string; role: AdminIdentity["role"]; areas?: AdminArea[]; sessionVersion?: number }>();
+    .select("email role events sessionVersion")
+    .lean<{ email: string; role: string; events?: string[]; sessionVersion?: number }>();
   if (!user || (user.sessionVersion ?? 0) !== token.v) return null;
-  return { id, email: user.email, role: user.role, areas: user.areas ?? [] };
-});
+  const role = normalizeRole(user.role);
+  if (!role) return null;
+  return { id, email: user.email, role, events: role === "event_poc" ? (user.events ?? []) : [] };
+}
 
 export type Guarded = { ok: true; admin: AdminIdentity } | { ok: false; error: string };
 
