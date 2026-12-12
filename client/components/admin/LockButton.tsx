@@ -20,6 +20,7 @@ export function LockButton() {
       className="adm-sbar-lock"
       disabled={pending}
       title="Lock the panel. Unlock with your password (or the master key)."
+      aria-label={pending ? "Locking" : "Lock the panel"}
       onClick={() =>
         start(async () => {
           try {
@@ -32,7 +33,6 @@ export function LockButton() {
       }
     >
       <Lock aria-hidden strokeWidth={1.6} />
-      <span>{pending ? "Locking" : "Lock"}</span>
     </button>
   );
 }

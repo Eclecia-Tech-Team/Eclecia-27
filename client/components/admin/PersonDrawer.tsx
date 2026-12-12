@@ -119,7 +119,7 @@ export function PersonDrawer({ id, onClose, perms, onOpenTeam }: { id: string | 
             </form>
           ) : (
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-              <Info label="Email">
+              <Info label="Email" wide>
                 <Copy text={p.email} />
               </Info>
               <Info label="Phone">{p.phone ? <Copy text={p.phone} label={`+91 ${p.phone.slice(0, 5)} ${p.phone.slice(5)}`} /> : <Muted />}</Info>
@@ -212,9 +212,9 @@ export function PersonDrawer({ id, onClose, perms, onOpenTeam }: { id: string | 
   );
 }
 
-function Info({ label, children }: { label: string; children: React.ReactNode }) {
+function Info({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="min-w-0">
+    <div className={wide ? "col-span-2 min-w-0 sm:col-span-1" : "min-w-0"}>
       <dt className="adm-label">{label}</dt>
       <dd className="mt-1.5 text-[14px] text-parchment/90 [overflow-wrap:anywhere]">{children}</dd>
     </div>

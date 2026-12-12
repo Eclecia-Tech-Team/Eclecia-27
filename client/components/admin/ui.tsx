@@ -106,7 +106,7 @@ export function Copy({ text, label }: { text: string; label?: string }) {
   return (
     <button
       type="button"
-      className="adm-code group inline-flex items-center gap-1.5 text-gold transition-colors hover:text-[#ffd875]"
+      className="adm-code group inline-flex min-w-0 max-w-full items-center gap-1.5 text-gold transition-colors hover:text-[#ffd875]"
       title="Copy"
       onClick={(e) => {
         e.stopPropagation();
@@ -116,8 +116,8 @@ export function Copy({ text, label }: { text: string; label?: string }) {
         });
       }}
     >
-      {label ?? text}
-      <span aria-hidden className="text-[10px] text-parchment/40 group-hover:text-parchment/70">
+      <span className="truncate">{label ?? text}</span>
+      <span aria-hidden className="shrink-0 text-[10px] text-parchment/40 group-hover:text-parchment/70">
         {done ? "✓" : "⧉"}
       </span>
     </button>
@@ -274,17 +274,41 @@ export function Initial({ name, size = 32 }: { name: string; size?: number }) {
 
 /* ---------- Overlays ---------- */
 
+/* The page behind an open overlay must not move. `overflow: hidden` alone
+   is ignored by phone browsers (iOS Safari scrolls the page anyway), so the
+   body is pinned in place and put back where it was on close. A count lets
+   overlays stack (a modal over a drawer) without unpinning early. */
+let locks = 0;
+let saved: { y: number; style: string } | null = null;
+
+export function useScrollLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    if (locks++ === 0) {
+      const body = document.body;
+      const y = window.scrollY;
+      const gutter = window.innerWidth - document.documentElement.clientWidth;
+      saved = { y, style: body.getAttribute("style") ?? "" };
+      Object.assign(body.style, { position: "fixed", top: `-${y}px`, left: "0", right: "0", width: "100%", overflow: "hidden", paddingRight: gutter > 0 ? `${gutter}px` : "" });
+    }
+    return () => {
+      if (--locks > 0 || !saved) return;
+      const { y, style } = saved;
+      saved = null;
+      if (style) document.body.setAttribute("style", style);
+      else document.body.removeAttribute("style");
+      window.scrollTo({ top: y, behavior: "instant" });
+    };
+  }, [active]);
+}
+
 function useOverlay(open: boolean, onClose: () => void) {
+  useScrollLock(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 }
 

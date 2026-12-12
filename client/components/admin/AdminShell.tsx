@@ -4,12 +4,12 @@ import Link, { useLinkStatus } from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, ExternalLink, LayoutGrid, LogOut, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { ROLE_INFO, canManageAdmins, type AdminIdentity } from "@/lib/admin/access";
+import { ROLE_INFO, type AdminIdentity } from "@/lib/admin/access";
 import { adminLogout } from "@/lib/admin/actions/auth";
 import type { Pulse } from "@/lib/admin/pulse";
 import { CommandPalette } from "./CommandPalette";
 import { StatusBar } from "./StatusBar";
-import { Toaster } from "./ui";
+import { Toaster, useScrollLock } from "./ui";
 import { useAdminHref, useAdminRoute } from "./base";
 import { NAV_GROUPS, allowed } from "./nav";
 import { ASSETS } from "@/constants/assets";
@@ -43,6 +43,7 @@ export function AdminShell({ admin, counts, pulse, stats, children }: { admin: A
   const [meOpen, setMeOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [install, setInstall] = useState<InstallEvent | null>(null);
+  useScrollLock(moreOpen || paletteOpen);
   const meRef = useRef<HTMLDivElement>(null);
 
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => allowed(admin, n.gate)) })).filter((g) => g.items.length);
@@ -126,7 +127,7 @@ export function AdminShell({ admin, counts, pulse, stats, children }: { admin: A
   const brand = (
     <Link href={ah()} className="adm-sbar-brand" title="Eclecia ’27 control room">
       {/* eslint-disable-next-line @next/next/no-img-element -- remote emblem, small and cached */}
-      <img src={ASSETS.cloudinary.ecleciaLogo} alt="" width={40} height={40} className="adm-sbar-emblem" />
+      <img src={ASSETS.cloudinary.ecleciaLogo} alt="" width={34} height={34} className="adm-sbar-emblem" />
       <span className="adm-sbar-brand-text">
         <span className="adm-brand-word">
           ECLECIA<em>’27</em>
@@ -138,7 +139,7 @@ export function AdminShell({ admin, counts, pulse, stats, children }: { admin: A
 
   return (
     <div className="adm-shell">
-      <StatusBar initial={pulse} settings={canManageAdmins(admin)} lead={brand} />
+      <StatusBar initial={pulse} lead={brand} />
       <main className="adm-main" data-nostats={stats ? undefined : ""}>
         <div>{children}</div>
       </main>

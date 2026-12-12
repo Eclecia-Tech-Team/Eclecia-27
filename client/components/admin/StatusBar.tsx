@@ -35,7 +35,7 @@ function Figure({ k, children, tone, title, watch, href, extra }: { k: string; c
     if (prev.current === watch) return;
     prev.current = watch;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    ref.current?.querySelector("b")?.animate([{ color: "#f0c66a", textShadow: "0 0 12px rgba(240,198,106,0.6)" }, { color: "", textShadow: "0 0 0 transparent" }], { duration: 1800, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    ref.current?.querySelector("b")?.animate([{ color: "#f0c66a" }, { color: "" }], { duration: 1600, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
   }, [watch]);
   const props = { className: "adm-sbar-fig", "data-tone": tone, "data-extra": extra ? "" : undefined, title };
   const body = (
@@ -60,7 +60,7 @@ function Figure({ k, children, tone, title, watch, href, extra }: { k: string; c
  * fest and the few figures worth keeping in the corner of your eye. It asks the
  * server again every 30 seconds while the tab is visible.
  */
-export function StatusBar({ initial, settings, lead }: { initial: Pulse | null; /** The brand, at the far left. */ lead?: ReactNode; /** May open Settings (the registration switch links there). */ settings: boolean }) {
+export function StatusBar({ initial, lead }: { initial: Pulse | null; /** The brand, at the far left. */ lead?: ReactNode }) {
   const ah = useAdminHref();
   const [pulse, setPulse] = useState(initial);
   // null until mounted, so server and browser agree on the first paint.
@@ -107,12 +107,14 @@ export function StatusBar({ initial, settings, lead }: { initial: Pulse | null; 
 
   return (
     <div className="adm-sbar" role="status" aria-label="Live status">
-      {lead}
-      <div className="adm-sbar-crumb">
-        <span>{group}</span>
-        <b>{page}</b>
+      <div className="adm-sbar-left">
+        {lead}
+        <div className="adm-sbar-crumb">
+          <span>{group}</span>
+          <b>{page}</b>
+        </div>
       </div>
-      {pulse && (
+      {pulse ? (
         <div className="adm-sbar-figs">
           <Figure k={`+${pulse.today} today`} watch={pulse.regs} href={ah("/registrations")} title="All registrations, and how many came in today">
             {pulse.regs.toLocaleString("en-IN")} <i>entries</i>
@@ -127,20 +129,10 @@ export function StatusBar({ initial, settings, lead }: { initial: Pulse | null; 
             {pulse.checkedIn.toLocaleString("en-IN")} <i>checked in</i>
           </Figure>
         </div>
+      ) : (
+        <span />
       )}
-      <div className="adm-sbar-time">
-        {pulse && (
-          <Link
-            href={settings ? ah("/settings") : "#"}
-            onClick={settings ? undefined : (e) => e.preventDefault()}
-            className="adm-sbar-reg"
-            data-on={pulse.open ? "" : undefined}
-            title={`Registration is ${pulse.open ? "open" : "switched off"} site-wide${settings ? " (Settings)" : ""}`}
-          >
-            <em aria-hidden />
-            {pulse.open ? "Open" : "Closed"}
-          </Link>
-        )}
+      <div className="adm-sbar-right">
         <div className="adm-sbar-clock" title="India Standard Time">
           <b suppressHydrationWarning>{now ? clock.format(t) : "--:--:--"}</b>
           <span suppressHydrationWarning>{now ? `${day.format(t)} · IST` : "IST"}</span>

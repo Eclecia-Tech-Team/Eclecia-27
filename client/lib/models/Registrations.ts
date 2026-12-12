@@ -77,6 +77,9 @@ registrationSchema.index({ referredByCode: 1 }, { sparse: true });
 // One entry per person per event; also the guard against double-submits.
 registrationSchema.index({ eventId: 1, participant: 1 }, { unique: true });
 
+// A team's members, counts and payer (admin lists, check-in, payments).
+registrationSchema.index({ teamId: 1 }, { sparse: true });
+
 const Registration =
   models.Registration ||
   model<IRegistrationDocument>("Registration", registrationSchema);

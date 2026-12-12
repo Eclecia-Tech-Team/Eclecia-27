@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { EntriesData, EntryRow, EventOption, RegistrationRow } from "@/lib/admin/queries";
 import type { TeamRow } from "@/lib/admin/teams";
 import type { TeamMember } from "@/lib/admin/teams";
@@ -27,10 +27,45 @@ const teamConfirmed = (t: TeamRow) => t.size > 0 && t.verified >= t.size;
  * Registrations as people think of them: one row per solo entry, one row per
  * team. Open a team to see its members right there in the list.
  */
-export function RegistrationsDesk({ data, tab, tabs, events, perms, initialPerson, initialTeam }: { data: EntriesData; tab: "solo" | "team"; tabs: ("solo" | "team")[]; events: EventOption[]; perms: Perms; initialPerson: string; initialTeam: string }) {
+type Kind = "solo" | "team";
+
+/** Excel and CSV downloads for whatever the list is showing right now (tab switches included). */
+export function ExportLinks({ base, fallbackKind }: { base: string; fallbackKind: Kind }) {
+  const params = useSearchParams();
+  const qs = new URLSearchParams();
+  for (const k of ["event", "status", "q", "ref"]) if (params.get(k)) qs.set(k, params.get(k)!);
+  qs.set("kind", params.get("kind") === "team" ? "team" : params.get("kind") === "solo" ? "solo" : fallbackKind);
+  return (
+    <>
+      <a className="adm-btn" href={`${base}?format=xlsx&${qs}`}>
+        Excel
+      </a>
+      <a className="adm-btn" href={`${base}?format=csv&${qs}`}>
+        CSV
+      </a>
+    </>
+  );
+}
+
+export function RegistrationsDesk({ data: byKind, tab: serverTab, filtered, tabs, events: eventsByKind, perms, initialPerson, initialTeam }: { data: Partial<Record<Kind, EntriesData>>; tab: Kind; filtered: boolean; tabs: Kind[]; events: Record<Kind, EventOption[]>; perms: Perms; initialPerson: string; initialTeam: string }) {
   const ah = useAdminHref();
   const router = useRouter();
   const { get, set, pending: filtering } = useQueryState();
+  // The tab follows the address, so Back and shared links still work; the data for both is already here.
+  const urlKind = get("kind") === "team" ? "team" : get("kind") === "solo" ? "solo" : tabs.length === 1 ? tabs[0] : "solo";
+  const tab: Kind = tabs.includes(urlKind) && byKind[urlKind] ? urlKind : serverTab;
+  const data = byKind[tab]!;
+  const events = eventsByKind[tab];
+  const switchTab = (v: Kind) => {
+    // The server's tab was loaded with filters the address is about to drop: ask the server again.
+    if (v === serverTab && filtered) return set({ kind: v === "team" ? "team" : null, event: null, status: null, page: null, group: null });
+    const next = new URLSearchParams(window.location.search);
+    for (const k of ["event", "status", "page", "group", "kind"]) next.delete(k);
+    if (v === "team") next.set("kind", "team");
+    else if (tabs.length > 1) next.set("kind", "solo");
+    const qs = next.toString();
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+  };
   const { run, pending } = useAction();
   const [person, setPerson] = useState<string | null>(initialPerson || null);
   const [team, setTeam] = useState<string | null>(initialTeam || null);
@@ -62,7 +97,8 @@ export function RegistrationsDesk({ data, tab, tabs, events, perms, initialPerso
           value={tab}
           onChange={(v) => {
             sel.clear();
-            set({ kind: v === "team" ? "team" : null, status: null, page: null, group: null });
+            setOpen(new Set());
+            switchTab(v === "team" ? "team" : "solo");
           }}
           options={[
             { value: "solo", label: "Solo events" },

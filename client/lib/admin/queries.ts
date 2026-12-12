@@ -497,12 +497,14 @@ export async function listEntries(f: { eventId?: string; scope?: string[] | null
 
   let teams = allTeams;
   if (status) teams = teams.filter((t) => teamConfirmed(t) === (status === "verified"));
-  const referredTeams = new Set(
-    teams.length
-      ? (await Registration.distinct("teamId", { teamId: { $in: teams.map((t) => oid(t.id)) }, referredByCode: f.ref?.trim() ? f.ref.trim().toUpperCase() : { $exists: true, $nin: [null, ""] } })).map(String)
-      : [],
-  );
-  if (f.ref?.trim()) teams = teams.filter((t) => referredTeams.has(t.id));
+  const referredLookup = teams.length
+    ? Registration.distinct("teamId", { teamId: { $in: teams.map((t) => oid(t.id)) }, referredByCode: f.ref?.trim() ? f.ref.trim().toUpperCase() : { $exists: true, $nin: [null, ""] } }).then((ids) => new Set(ids.map(String)))
+    : Promise.resolve(new Set<string>());
+  // Filtering by ambassador needs the answer before paging; otherwise it runs alongside the rest.
+  if (f.ref?.trim()) {
+    const referred = await referredLookup;
+    teams = teams.filter((t) => referred.has(t.id));
+  }
 
   const items = [
     ...solos.map((r) => ({ kind: "solo" as const, id: String(r._id), at: r.createdAt.getTime() })),
@@ -513,10 +515,13 @@ export async function listEntries(f: { eventId?: string; scope?: string[] | null
   const page = Math.min(Math.max(1, f.page ?? 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
   const slice = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const soloIds = slice.filter((i) => i.kind === "solo").map((i) => oid(i.id));
-  const regs = soloIds.length ? (await populateReg(Registration.find({ _id: { $in: soloIds } })).lean<PopulatedReg[]>()).map(toRow) : [];
-  const regById = new Map(regs.map((r) => [r.id, r]));
   const teamById = new Map(teams.map((t) => [t.id, t]));
-  const members = await membersOf(slice.filter((i) => i.kind === "team").map((i) => teams.find((t) => t.id === i.id)!).filter(Boolean));
+  const [regs, members, referredTeams] = await Promise.all([
+    soloIds.length ? populateReg(Registration.find({ _id: { $in: soloIds } })).lean<PopulatedReg[]>().then((r) => r.map(toRow)) : Promise.resolve([]),
+    membersOf(slice.filter((i) => i.kind === "team").map((i) => teamById.get(i.id)!).filter(Boolean)),
+    referredLookup,
+  ]);
+  const regById = new Map(regs.map((r) => [r.id, r]));
   const rows: EntryRow[] = slice.flatMap((i): EntryRow[] => {
     if (i.kind === "solo") {
       const reg = regById.get(i.id);
