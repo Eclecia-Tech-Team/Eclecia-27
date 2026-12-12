@@ -1,7 +1,7 @@
 import connect from "@/lib/mongoose";
 import User from "@/lib/models/User";
 import { getAdmin } from "@/lib/admin/session";
-import { can, type AdminArea } from "@/lib/admin/access";
+import { can, canExport, eventScope, type AdminArea } from "@/lib/admin/access";
 import { exportRegistrations } from "@/lib/admin/queries";
 import { listTeams } from "@/lib/admin/teams";
 import { listPayments } from "@/lib/admin/payments";
@@ -12,7 +12,7 @@ import { toCsv, toXlsx, type Sheet } from "@/lib/admin/sheets";
 const AREA: Record<string, AdminArea> = { registrations: "registrations", teams: "registrations", payments: "payments", participants: "participants", ambassadors: "ambassadors" };
 
 /**
- * GET /api/admin/export/<kind>?format=csv|xlsx&…filters
+ * GET /<ADMIN_PATH>/export/<kind> (served from app/admin via proxy.ts)?format=csv|xlsx&…filters
  * The current filtered view of a list, as a spreadsheet. Excel exports of
  * registrations get one tab per event when they span several.
  */
@@ -20,7 +20,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ kind
   const { kind } = await params;
   const admin = await getAdmin();
   const area = AREA[kind];
-  if (!admin || !area || !can(admin, area)) return new Response("Unauthorized", { status: 401 });
+  if (!admin || !area || !can(admin, area) || !canExport(admin, area)) return new Response("Unauthorized", { status: 401 });
+  // Event POCs only ever get their own events' rows.
+  const scope = eventScope(admin);
 
   const sp = new URL(request.url).searchParams;
   const get = (k: string) => sp.get(k) ?? "";
@@ -28,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ kind
   let sheets: Sheet[];
 
   if (kind === "registrations") {
-    const rows = await exportRegistrations({ eventId: get("event"), status: get("status"), kind: get("kind"), q: get("q"), qin: get("qin"), ref: get("ref") });
+    const rows = await exportRegistrations({ eventId: get("event"), scope, status: get("status"), kind: get("kind"), q: get("q"), qin: get("qin"), ref: get("ref") });
     const header = ["Registration ID", "Event", "Name", "Username", "Email", "Phone", "College", "Stream", "Team", "Team code", "Leader", "Team payment", "Confirmed", "Checked in", "Checked in at", "Food packets", "Referred by", "Registered at"];
     const line = (r: (typeof rows)[number]) => [
       r.code, r.eventName, r.participant.name, r.participant.username, r.participant.email, r.participant.phone, r.participant.college, r.participant.stream,
@@ -40,14 +42,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ kind
       ? [{ name: "All", header, rows: rows.map(line) }, ...Array.from(byEvent, ([name, list]) => ({ name, header, rows: list.map(line) }))]
       : [{ name: "Registrations", header, rows: rows.map(line) }];
   } else if (kind === "teams") {
-    const rows = await listTeams({ eventId: get("event"), state: get("state"), q: get("q") });
+    const rows = await listTeams({ eventId: get("event"), scope, state: get("state"), q: get("q") });
     sheets = [{
       name: "Teams",
       header: ["Team", "Join code", "Event", "Leader", "Leader email", "Members", "Minimum", "Maximum", "Paid event", "Fee", "Payment", "Leader's registration ID", "Confirmed members", "Checked in", "Created at"],
       rows: rows.map((t) => [t.name, t.code, t.eventName, t.leader, t.leaderEmail, t.size, t.min, t.max, t.paid, t.fee, t.payment ?? "", t.payCode, t.verified, t.checkedIn, t.createdAt]),
     }];
   } else if (kind === "payments") {
-    const { rows } = await listPayments({ eventId: get("event"), status: get("status"), q: get("q") });
+    const { rows } = await listPayments({ eventId: get("event"), scope, status: get("status"), q: get("q") });
     sheets = [{
       name: "Payments",
       header: ["Registration ID", "Payer", "Email", "Phone", "Event", "Team", "Members", "Amount", "Status", "Registered at"],
