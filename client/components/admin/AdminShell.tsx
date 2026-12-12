@@ -1,91 +1,58 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { CalendarDays, ClipboardList, ExternalLink, Handshake, History, IndianRupee, LayoutDashboard, LogOut, Mail, Megaphone, PanelLeftClose, PanelLeftOpen, ScanLine, Settings, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Download, ExternalLink, LayoutGrid, LogOut, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { can, canManageAdmins, canSeeOverview, ROLE_INFO, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
+import { ROLE_INFO, canManageAdmins, type AdminIdentity } from "@/lib/admin/access";
 import { adminLogout } from "@/lib/admin/actions/auth";
 import type { Pulse } from "@/lib/admin/pulse";
 import { CommandPalette } from "./CommandPalette";
 import { StatusBar } from "./StatusBar";
 import { Toaster } from "./ui";
+import { useAdminHref, useAdminRoute } from "./base";
+import { NAV_GROUPS, allowed } from "./nav";
+import { ASSETS } from "@/constants/assets";
 
-type Gate = AdminArea | "admins" | "overview";
-export type NavItem = { href: string; label: string; gate: Gate; icon: LucideIcon; count?: "payments" | "ambassadors" };
-
-export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
-  { label: "", items: [{ href: "/admin", icon: LayoutDashboard, label: "Overview", gate: "overview" }] },
-  {
-    label: "The fest",
-    items: [
-      { href: "/admin/events", icon: CalendarDays, label: "Events", gate: "events" },
-      { href: "/admin/notices", icon: Megaphone, label: "Notices", gate: "notices" },
-      { href: "/admin/results", icon: Trophy, label: "Results", gate: "results" },
-    ],
-  },
-  {
-    label: "People",
-    items: [
-      { href: "/admin/registrations", icon: ClipboardList, label: "Registrations", gate: "registrations" },
-      { href: "/admin/payments", icon: IndianRupee, label: "Payments", gate: "payments", count: "payments" },
-      { href: "/admin/participants", icon: Users, label: "Participants", gate: "participants" },
-      { href: "/admin/ambassadors", icon: Handshake, label: "Ambassadors", gate: "ambassadors", count: "ambassadors" },
-    ],
-  },
-  {
-    label: "On the day",
-    items: [
-      { href: "/admin/checkin", icon: ScanLine, label: "Check-in", gate: "checkin" },
-      { href: "/admin/mail", icon: Mail, label: "Mail", gate: "mail" },
-    ],
-  },
-  {
-    label: "House",
-    items: [
-      { href: "/admin/team", icon: ShieldCheck, label: "Admins", gate: "admins" },
-      { href: "/admin/activity", icon: History, label: "Activity", gate: "admins" },
-      { href: "/admin/settings", icon: Settings, label: "Settings", gate: "admins" },
-    ],
-  },
-];
-
-export const allowed = (admin: AdminIdentity, gate: Gate) => (gate === "overview" ? canSeeOverview(admin) : gate === "admins" ? canManageAdmins(admin) : can(admin, gate));
-
-// Whether the sidebar is folded down to icons. Kept in the browser, per device.
-const SIDE_KEY = "ecl-side-collapsed";
-const sideSubs = new Set<() => void>();
-const sideSubscribe = (cb: () => void) => {
-  sideSubs.add(cb);
-  return () => void sideSubs.delete(cb);
-};
-const sideRead = () => {
-  try {
-    return localStorage.getItem(SIDE_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-function setSide(collapsed: boolean) {
-  try {
-    localStorage.setItem(SIDE_KEY, collapsed ? "1" : "0");
-  } catch {}
-  sideSubs.forEach((cb) => cb());
-}
+export { NAV_GROUPS, allowed, type NavItem } from "./nav";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
-export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIdentity; counts: { payments: number; ambassadors: number }; pulse: Pulse | null; children: ReactNode }) {
+/** On a phone the dock keeps this many screens; the rest are under More. Earlier in the list wins. */
+const PHONE_SLOTS = 4;
+const PHONE_PICKS = ["", "/checkin", "/registrations", "/events", "/participants", "/payments", "/mail", "/results"];
+
+const SearchGlyph = () => (
+  <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4}>
+    <circle cx="7" cy="7" r="4.5" />
+    <path d="M10.5 10.5L14 14" strokeLinecap="round" />
+  </svg>
+);
+
+/**
+ * The control room's frame: the status strip across the top, the screen, and a
+ * dock floating at the bottom with every screen this person may open. On a
+ * phone the dock becomes a tab bar with a More sheet for the rest.
+ */
+export function AdminShell({ admin, counts, pulse, stats, children }: { admin: AdminIdentity; counts: { payments: number; ambassadors: number }; pulse: Pulse | null; /** False for roles that see no statistics: every summary band is left out. */ stats: boolean; children: ReactNode }) {
   const pathname = usePathname();
+  const route = useAdminRoute(pathname);
+  const ah = useAdminHref();
   const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [meOpen, setMeOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [install, setInstall] = useState<InstallEvent | null>(null);
-  const collapsed = useSyncExternalStore(sideSubscribe, sideRead, () => false);
+  const meRef = useRef<HTMLDivElement>(null);
 
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => allowed(admin, n.gate)) })).filter((g) => g.items.length);
-  const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
-  const roleLabel = admin.role === "master" ? "Master key" : ROLE_INFO[admin.role].label;
+  const all = groups.flatMap((g) => g.items);
+  const phone = new Set([...PHONE_PICKS.filter((h) => all.some((n) => n.href === h)), ...all.map((n) => n.href)].slice(0, PHONE_SLOTS));
+  const overflow = all.length > PHONE_SLOTS;
+  const active = (href: string) => (href === "" ? route === "" || route === "/" : route === href || route.startsWith(`${href}/`));
+  const roleLabel = ROLE_INFO[admin.role].label;
+  const who = admin.role === "master" ? "Super Admin" : admin.email;
+  const initial = admin.role === "master" ? "★" : admin.email.charAt(0).toUpperCase();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -93,144 +60,181 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
         e.preventDefault();
         setPaletteOpen((o) => !o);
       }
+      if (e.key === "Escape") {
+        setMeOpen(false);
+        setMoreOpen(false);
+      }
     };
     const onInstall = (e: Event) => {
       e.preventDefault();
       setInstall(e as InstallEvent);
     };
+    const onDown = (e: PointerEvent) => {
+      if (meRef.current && !meRef.current.contains(e.target as Node)) setMeOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
     window.addEventListener("beforeinstallprompt", onInstall);
     // Makes the panel installable; the worker itself caches nothing.
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register(ah("/sw.js"), { scope: `${ah()}/` }).catch(() => {});
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("beforeinstallprompt", onInstall);
     };
-  }, []);
+  }, [ah]);
 
-  const nav = (
-    <nav className="adm-nav" aria-label="Control room">
-      {groups.map((g, i) => (
-        <div key={g.label || i} className={i ? "mt-6" : ""}>
-          {g.label && <div className="adm-label px-5 pb-2 !text-parchment/30">{g.label}</div>}
-          {g.items.map((n) => (
-            <Link key={n.href} href={n.href} title={n.label} aria-current={active(n.href) ? "page" : undefined} onClick={() => setMenuOpen(false)}>
-              <span>
-                <n.icon aria-hidden className="adm-nav-icon" strokeWidth={1.6} />
-                <span className="adm-fold">{n.label}</span>
-                <Loading />
-              </span>
-              {n.count && counts[n.count] > 0 && (
-                <span className="adm-nav-count" title={`${counts[n.count]} waiting`}>
-                  {counts[n.count]}
-                </span>
-              )}
-            </Link>
-          ))}
-        </div>
-      ))}
-    </nav>
-  );
-
-  const searchButton = (
-    <button
-      type="button"
-      onClick={() => setPaletteOpen(true)}
-      title="Search (⌘K)"
-      className="adm-side-search flex h-9 w-full items-center gap-2.5 rounded-[10px] border border-[var(--a-line-2)] bg-black/30 px-3 text-[13px] text-parchment/45 transition-colors hover:border-[rgba(236,228,210,0.3)] hover:text-parchment/75"
+  const signOut = (
+    <form
+      action={async () => {
+        await adminLogout();
+        router.replace(ah("/login"));
+        router.refresh();
+      }}
     >
-      <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.4}>
-        <circle cx="7" cy="7" r="4.5" />
-        <path d="M10.5 10.5L14 14" strokeLinecap="round" />
-      </svg>
-      <span className="adm-fold">Search</span>
-      <span className="adm-kbd adm-fold ml-auto">⌘K</span>
-    </button>
+      <button type="submit" className="adm-dock-menu-row">
+        <LogOut aria-hidden strokeWidth={1.5} />
+        Sign out
+      </button>
+    </form>
   );
-
-  const account = (
-    <div className="adm-account border-t border-[var(--a-line)] px-5 py-4">
-      <div className="adm-fold truncate text-[13px] text-parchment/85" title={admin.email}>
-        {admin.email}
+  const accountRows = (
+    <>
+      <div className="adm-dock-menu-who">
+        <span className="adm-dock-avatar" aria-hidden>
+          {initial}
+        </span>
+        <span className="min-w-0">
+          <span className="adm-dock-menu-mail">{who}</span>
+          <span className="adm-dock-menu-role">{admin.role === "master" ? "Master key" : roleLabel}</span>
+        </span>
       </div>
-      <div className="adm-label adm-fold mt-1 !text-[rgba(217,164,65,0.75)]">{roleLabel}</div>
-      <div className="adm-account-links mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-        <a href="/" target="_blank" rel="noreferrer" className="adm-link" title="View site">
-          <ExternalLink aria-hidden className="adm-nav-icon" strokeWidth={1.6} />
-          <span className="adm-fold">View site</span>
-        </a>
-        {install && (
-          <button type="button" className="adm-link adm-fold" onClick={() => void install.prompt().then(() => setInstall(null))}>
-            Install app
-          </button>
-        )}
-        <form
-          action={async () => {
-            await adminLogout();
-            router.replace("/admin/login");
-            router.refresh();
-          }}
-        >
-          <button type="submit" className="adm-link" title="Sign out">
-            <LogOut aria-hidden className="adm-nav-icon" strokeWidth={1.6} />
-            <span className="adm-fold">Sign out</span>
-          </button>
-        </form>
-      </div>
-    </div>
+      <a href="/" target="_blank" rel="noreferrer" className="adm-dock-menu-row">
+        <ExternalLink aria-hidden strokeWidth={1.5} />
+        View the site
+      </a>
+      {install && (
+        <button type="button" className="adm-dock-menu-row" onClick={() => void install.prompt().then(() => setInstall(null))}>
+          <Download aria-hidden strokeWidth={1.5} />
+          Install as an app
+        </button>
+      )}
+      {signOut}
+    </>
   );
 
   const brand = (
-    <Link href="/admin" className="block" title="Eclecia ’27 control room">
-      <div className="adm-brand-mini font-taiganja text-[20px] text-gold">E</div>
-      <div className="adm-fold font-taiganja text-[17px] tracking-[0.16em] text-gold">
-        ECLECIA<span className="ml-1.5 font-display text-[20px] font-semibold italic tracking-normal">’27</span>
-      </div>
-      <div className="adm-label adm-fold mt-1">Control room</div>
+    <Link href={ah()} className="adm-sbar-brand" title="Eclecia ’27 control room">
+      {/* eslint-disable-next-line @next/next/no-img-element -- remote emblem, small and cached */}
+      <img src={ASSETS.cloudinary.ecleciaLogo} alt="" width={40} height={40} className="adm-sbar-emblem" />
+      <span className="adm-sbar-brand-text">
+        <span className="adm-brand-word">
+          ECLECIA<em>’27</em>
+        </span>
+        <span className="adm-sbar-brand-sub">Control room</span>
+      </span>
     </Link>
   );
 
   return (
-    <div className="adm-shell" data-collapsed={collapsed ? "" : undefined}>
-      <aside className="adm-side sticky top-0 hidden h-dvh flex-col lg:flex" data-collapsed={collapsed ? "" : undefined}>
-        <div className="adm-side-top flex items-start justify-between gap-2 px-5 pb-5 pt-6">
-          {brand}
-          <button type="button" className="adm-side-toggle" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setSide(!collapsed)}>
-            {collapsed ? <PanelLeftOpen aria-hidden strokeWidth={1.6} /> : <PanelLeftClose aria-hidden strokeWidth={1.6} />}
-          </button>
-        </div>
-        <div className="px-4 pb-5">{searchButton}</div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-4">{nav}</div>
-        {account}
-      </aside>
+    <div className="adm-shell">
+      <StatusBar initial={pulse} settings={canManageAdmins(admin)} lead={brand} />
+      <main className="adm-main" data-nostats={stats ? undefined : ""}>
+        <div>{children}</div>
+      </main>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--a-line)] bg-[#07080a]/95 px-4 py-3 backdrop-blur lg:hidden">
-        {brand}
-        <div className="flex items-center gap-2">
-          <button type="button" className="adm-btn" data-size="icon" aria-label="Search" onClick={() => setPaletteOpen(true)}>
-            <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.4}>
-              <circle cx="7" cy="7" r="4.5" />
-              <path d="M10.5 10.5L14 14" strokeLinecap="round" />
-            </svg>
+      <nav className="adm-dock" aria-label="Control room">
+        <div className="adm-dock-bar">
+          <button type="button" className="adm-dock-item adm-dock-search" onClick={() => setPaletteOpen(true)} aria-label="Search">
+            <SearchGlyph />
+            <span className="adm-dock-tip">
+              Search <kbd>Ctrl K</kbd>
+            </span>
           </button>
-          <button type="button" className="adm-btn" data-size="sm" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
-            {menuOpen ? "Close" : "Menu"}
-          </button>
+          {groups.map((g, gi) => (
+            <Fragment key={g.label || gi}>
+              <i className="adm-dock-sep" aria-hidden />
+              {g.items.map((n) => {
+                const on = active(n.href);
+                const waiting = n.count ? counts[n.count] : 0;
+                return (
+                  <Link
+                    key={n.href}
+                    href={ah(n.href)}
+                    className="adm-dock-item"
+                    aria-current={on ? "page" : undefined}
+                    aria-label={n.label}
+                    data-phone={phone.has(n.href) ? "" : undefined}
+                    onClick={() => setMoreOpen(false)}
+                  >
+                    <n.icon aria-hidden strokeWidth={1.5} />
+                    <span className="adm-dock-name">{n.label}</span>
+                    <span className="adm-dock-tip">{n.label}</span>
+                    {waiting > 0 && (
+                      <span className="adm-dock-count" title={`${waiting} waiting`}>
+                        {waiting > 99 ? "99+" : waiting}
+                      </span>
+                    )}
+                    <Loading />
+                  </Link>
+                );
+              })}
+            </Fragment>
+          ))}
+          <i className="adm-dock-sep" aria-hidden />
+          {overflow && (
+            <button type="button" className="adm-dock-item adm-dock-more" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+              <span className="adm-dock-more-icon" aria-hidden>
+                <LayoutGrid strokeWidth={1.5} />
+                <X strokeWidth={1.5} />
+              </span>
+              <span className="adm-dock-name">{moreOpen ? "Close" : "More"}</span>
+            </button>
+          )}
+          <div ref={meRef} className="adm-dock-me">
+            <button type="button" className="adm-dock-item" aria-expanded={meOpen} aria-label={`${who}, ${roleLabel}`} onClick={() => setMeOpen((o) => !o)}>
+              <span className="adm-dock-avatar">{initial}</span>
+              <span className="adm-dock-tip">{roleLabel}</span>
+            </button>
+            {meOpen && <div className="adm-dock-menu">{accountRows}</div>}
+          </div>
         </div>
-      </header>
-      {menuOpen && (
-        <div className="fixed inset-x-0 bottom-0 top-[61px] z-20 overflow-y-auto bg-[#07080a] lg:hidden">
-          <div className="py-4">{nav}</div>
-          {account}
-        </div>
+      </nav>
+
+      {/* Always mounted, so it can slide away as smoothly as it slides in; inert while closed. */}
+      {overflow && (
+        <>
+          <button type="button" className="adm-more-scrim" data-open={moreOpen ? "" : undefined} aria-label="Close" tabIndex={-1} onClick={() => setMoreOpen(false)} />
+          <div className="adm-more" data-open={moreOpen ? "" : undefined} role="dialog" aria-label="Every screen" aria-hidden={!moreOpen} inert={!moreOpen}>
+            <button
+              type="button"
+              className="adm-more-search"
+              onClick={() => {
+                setMoreOpen(false);
+                setPaletteOpen(true);
+              }}
+            >
+              <SearchGlyph />
+              Search people, teams, events…
+            </button>
+            {groups.map((g, gi) => (
+              <div key={g.label || gi} className="adm-more-group">
+                {g.label && <span className="adm-label">{g.label}</span>}
+                <div className="adm-more-grid">
+                  {g.items.map((n) => (
+                    <Link key={n.href} href={ah(n.href)} aria-current={active(n.href) ? "page" : undefined} onClick={() => setMoreOpen(false)}>
+                      <n.icon aria-hidden strokeWidth={1.5} />
+                      {n.label}
+                      {n.count && counts[n.count] > 0 && <span className="adm-dock-count">{counts[n.count]}</span>}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="adm-more-account">{accountRows}</div>
+          </div>
+        </>
       )}
-
-      <div className="min-w-0">
-        <StatusBar initial={pulse} />
-        <main className="min-w-0 px-4 pb-16 pt-5 sm:px-6 lg:px-8 lg:pt-6">
-          <div className="mx-auto max-w-[1640px]">{children}</div>
-        </main>
-      </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} admin={admin} />
       <Toaster />
@@ -238,8 +242,8 @@ export function AdminShell({ admin, counts, pulse, children }: { admin: AdminIde
   );
 }
 
-/** A small moving mark beside a nav link while its screen is on the way. */
+/** A small moving line under a dock item while its screen is on the way. */
 function Loading() {
   const { pending } = useLinkStatus();
-  return pending ? <i className="adm-nav-wait" aria-label="Loading" /> : null;
+  return pending ? <i className="adm-dock-wait" aria-label="Loading" /> : null;
 }

@@ -5,6 +5,7 @@ import type { EventOption, NoticeRow } from "@/lib/admin/queries";
 import { deleteNotice, saveNotice, type NoticeInput } from "@/lib/admin/actions/notices";
 import { FilterBar } from "./FilterBar";
 import { Badge, Button, ConfirmButton, Empty, Field, SwitchRow, fmtDate, useAction, useQueryState } from "./ui";
+import { Select } from "./Select";
 
 const TONES: { value: NoticeInput["tone"]; label: string; hint: string }[] = [
   { value: "info", label: "Info", hint: "General note" },
@@ -99,18 +100,12 @@ export function NoticesManager({ notices, events, writable }: { notices: NoticeR
         >
           <h2 className="adm-label text-gold/80">{editing.id ? "Edit notice" : "New notice"}</h2>
           <Field label="Shown on">
-            <select
-              className="adm-input"
+            <Select
               value={editing.data.eventId ?? ""}
-              onChange={(e) => setEditing({ ...editing, data: { ...editing.data, eventId: e.target.value || null } })}
-            >
-              <option value="">Every event page</option>
-              {events.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
+              ariaLabel="Shown on"
+              onChange={(v) => setEditing({ ...editing, data: { ...editing.data, eventId: v || null } })}
+              options={[{ value: "", label: "Every event page" }, ...events.map((e) => ({ value: e.id, label: e.name }))]}
+            />
           </Field>
           <Field label="Title" hint={`${editing.data.title.length}/120`}>
             <input className="adm-input" maxLength={120} required value={editing.data.title} onChange={(e) => setEditing({ ...editing, data: { ...editing.data, title: e.target.value } })} />

@@ -6,6 +6,7 @@ import { countAudience, deleteTemplate, saveTemplate, sendMail, sendTestMail, ty
 import { draftMail } from "@/lib/admin/actions/mail-ai";
 import { MAIL_PLACEHOLDERS, fillVars, textToEmailHtml, unfilled, type MailVars } from "@/lib/admin/mail-body";
 import { Badge, Button, ConfirmButton, Field, Modal, Panel, fmtDate, num, useAction } from "./ui";
+import { Select } from "./Select";
 
 type Kind = Audience["kind"];
 type LogRow = { id: string; by: string; subject: string; audience: string; total: number; sent: number; error: string; at: string };
@@ -129,30 +130,24 @@ export function MailComposer({ events, canSend, templates: initialTemplates, log
             </div>
             {kind === "event" && (
               <div className="grid gap-2 sm:grid-cols-2">
-                <select className="adm-input" value={eventId} onChange={(e) => setEventId(e.target.value)} aria-label="Event">
-                  <option value="">Pick an event</option>
-                  {events.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name}
-                    </option>
-                  ))}
-                </select>
-                <select className="adm-input" value={scope} onChange={(e) => setScope(e.target.value as EventScope)} aria-label="Who in the event">
-                  {SCOPES.map((s) => (
-                    <option key={s.v} value={s.v}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                <Select value={eventId} onChange={setEventId} ariaLabel="Event" placeholder="Pick an event" options={events.map((e) => ({ value: e.id, label: e.name, hint: e.kind || undefined }))} />
+                <Select value={scope} onChange={(v) => setScope(v as EventScope)} ariaLabel="Who in the event" options={SCOPES.map((s) => ({ value: s.v, label: s.label }))} />
               </div>
             )}
             {kind === "ambassadors" && (
-              <select className="adm-input sm:max-w-xs" value={ambStatus} onChange={(e) => setAmbStatus(e.target.value as typeof ambStatus)} aria-label="Which ambassadors">
-                <option value="active">Active ambassadors</option>
-                <option value="pending">Awaiting approval</option>
-                <option value="suspended">Suspended</option>
-                <option value="">All of them</option>
-              </select>
+              <div className="sm:max-w-xs">
+                <Select
+                  value={ambStatus}
+                  onChange={(v) => setAmbStatus(v as typeof ambStatus)}
+                  ariaLabel="Which ambassadors"
+                  options={[
+                    { value: "active", label: "Active ambassadors" },
+                    { value: "pending", label: "Awaiting approval" },
+                    { value: "suspended", label: "Suspended" },
+                    { value: "", label: "All of them" },
+                  ]}
+                />
+              </div>
             )}
             {kind === "emails" && (
               <Field label="Email addresses" hint="Separated by commas, spaces or new lines.">
@@ -186,26 +181,21 @@ export function MailComposer({ events, canSend, templates: initialTemplates, log
           action={
             <div className="flex flex-wrap items-center gap-2">
               {templates.length > 0 && (
-                <select
-                  className="adm-input w-auto"
-                  data-size="sm"
+                <Select
+                  className="w-auto"
+                  size="sm"
                   value=""
-                  aria-label="Load a template"
-                  onChange={(e) => {
-                    const t = templates.find((x) => x.id === e.target.value);
+                  placeholder="Load a template"
+                  ariaLabel="Load a template"
+                  options={templates.map((t) => ({ value: t.id, label: t.name }))}
+                  onChange={(v) => {
+                    const t = templates.find((x) => x.id === v);
                     if (t && (!body.trim() || window.confirm("Replace the current message with this template?"))) {
                       setSubject(t.subject);
                       setBody(t.body);
                     }
                   }}
-                >
-                  <option value="">Load a template</option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
+                />
               )}
               {ai && (
                 <Button size="sm" onClick={() => setBrief("")}>
@@ -290,19 +280,13 @@ export function MailComposer({ events, canSend, templates: initialTemplates, log
             {samples.length > 0 ? (
               <label className="flex items-center gap-2 text-[12.5px] text-parchment/55">
                 As
-                <select className="adm-input w-auto" data-size="sm" value={Math.min(as, samples.length - 1)} onChange={(e) => setAs(Number(e.target.value))}>
-                  {samples.map((s, i) => (
-                    <option key={s.email} value={i}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                <Select className="w-auto" size="sm" ariaLabel="Preview as" value={String(Math.min(as, samples.length - 1))} onChange={(v) => setAs(Number(v))} options={samples.map((s, i) => ({ value: String(i), label: s.name, hint: s.email }))} />
               </label>
             ) : (
               <span className="text-[12.5px] text-parchment/40">As a sample recipient</span>
             )}
           </div>
-          <div className="adm-panel min-h-[22rem] bg-[#05080b] px-6 py-8">
+          <div className="adm-sheet min-h-[22rem] px-6 py-8">
             <div className="adm-label text-center !text-gold/70">ECLECIA&apos;27 DISPATCH</div>
             <div className="mt-3 text-center font-display text-[28px] font-semibold leading-tight text-parchment">{fillVars(subject, viewer) || <span className="text-parchment/30">Subject</span>}</div>
             <div className="adm-rule-gold mx-auto my-6 max-w-[120px]" />

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { PLACE_LABEL, RESULT_PLACES, type ResultPlace } from "@/lib/admin/result-places";
 import { saveResult, type ResultInput } from "@/lib/admin/actions/results";
 import { Badge, Button, PageHeader, useAction } from "./ui";
+import { useAdminHref } from "./base";
+import { Select } from "./Select";
 
 type Entry = ResultInput["entries"][number] & { names: string[] };
 type Data = {
@@ -18,6 +20,7 @@ type Data = {
 const nextPlace = (entries: Entry[]): ResultPlace => RESULT_PLACES.find((p) => p !== "special_mention" && !entries.some((e) => e.place === p)) ?? "special_mention";
 
 export function ResultEditor({ data, writable }: { data: Data; writable: boolean }) {
+  const ah = useAdminHref();
   const [entries, setEntries] = useState<Entry[]>(data.entries);
   const { run, pending } = useAction();
   const team = data.event.isTeamEvent;
@@ -37,7 +40,7 @@ export function ResultEditor({ data, writable }: { data: Data; writable: boolean
 
   return (
     <div className="max-w-3xl pb-10">
-      <Link href="/admin/results" className="adm-label hover:text-gold">
+      <Link href={ah("/results")} className="adm-label hover:text-gold">
         ← Results
       </Link>
       <div className="mt-3">
@@ -66,30 +69,19 @@ export function ResultEditor({ data, writable }: { data: Data; writable: boolean
           <div key={i} className="adm-panel flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="adm-figure w-7 text-[22px] text-parchment/40">{i + 1}</span>
-              <select className="adm-input w-auto" value={e.place} onChange={(ev) => patch(i, { place: ev.target.value as ResultPlace })} aria-label="Place">
-                {RESULT_PLACES.map((p) => (
-                  <option key={p} value={p}>
-                    {PLACE_LABEL[p]}
-                  </option>
-                ))}
-              </select>
+              <Select className="w-auto" value={e.place} onChange={(v) => patch(i, { place: v as ResultPlace })} ariaLabel="Place" options={RESULT_PLACES.map((p) => ({ value: p, label: PLACE_LABEL[p] }))} />
               {team && (
-                <select
-                  className="adm-input min-w-0 flex-1"
-                  value={e.teamId ?? ""}
-                  aria-label="Team"
-                  onChange={(ev) => {
-                    const t = data.teams.find((x) => x.id === ev.target.value);
-                    patch(i, t ? { teamId: t.id, teamName: t.name, names: t.members } : { teamId: null });
-                  }}
-                >
-                  <option value="">Pick a registered team (or type names below)</option>
-                  {data.teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} · {t.code}
-                    </option>
-                  ))}
-                </select>
+                <div className="min-w-0 flex-1">
+                  <Select
+                    value={e.teamId ?? ""}
+                    ariaLabel="Team"
+                    onChange={(v) => {
+                      const t = data.teams.find((x) => x.id === v);
+                      patch(i, t ? { teamId: t.id, teamName: t.name, names: t.members } : { teamId: null });
+                    }}
+                    options={[{ value: "", label: "Pick a registered team (or type names below)" }, ...data.teams.map((t) => ({ value: t.id, label: t.name, hint: t.code }))]}
+                  />
+                </div>
               )}
               <span className="ml-auto flex">
                 <Button variant="ghost" size="sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>

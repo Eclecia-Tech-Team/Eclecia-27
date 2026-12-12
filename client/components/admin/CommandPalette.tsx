@@ -4,13 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminIdentity } from "@/lib/admin/access";
 import { globalSearch, type SearchHit } from "@/lib/admin/actions/search";
-import { NAV_GROUPS, allowed } from "./AdminShell";
+import { NAV_GROUPS, allowed } from "./nav";
+import { useAdminHref } from "./base";
 
 const KIND: Record<SearchHit["kind"], string> = { event: "Event", person: "Person", team: "Team", registration: "Registration", ambassador: "Ambassador" };
 
 /** ⌘K: jump to any screen, or find an event, person, team, registration ID or ambassador. */
 export function CommandPalette({ open, onClose, admin }: { open: boolean; onClose: () => void; admin: AdminIdentity }) {
   const router = useRouter();
+  const ah = useAdminHref();
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ for: string; hits: SearchHit[] } | null>(null);
   const [index, setIndex] = useState(0);
@@ -20,8 +22,8 @@ export function CommandPalette({ open, onClose, admin }: { open: boolean; onClos
     () =>
       NAV_GROUPS.flatMap((g) => g.items)
         .filter((n) => allowed(admin, n.gate))
-        .map((n) => ({ kind: "page" as const, id: n.href, title: n.label, sub: "Go to", href: n.href })),
-    [admin],
+        .map((n) => ({ kind: "page" as const, id: n.href, title: n.label, sub: "Go to", href: ah(n.href) })),
+    [admin, ah],
   );
 
   const term = q.trim();

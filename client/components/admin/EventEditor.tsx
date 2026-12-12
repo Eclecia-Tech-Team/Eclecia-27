@@ -10,10 +10,13 @@ import { slugify, type EventInput } from "@/lib/admin/event-input";
 import { deleteEvent, saveEvent } from "@/lib/admin/actions/events";
 import { Button, ConfirmButton, Field, PageHeader, SwitchRow, toast, useAction } from "./ui";
 import { RulesEditor } from "./RulesEditor";
+import { useAdminHref } from "./base";
+import { Select } from "./Select";
 
 type Props = { id: string | null; initial: EventInput; registrations: number; writable: boolean; venueSuggestions?: string[] };
 
 export function EventEditor({ id, initial, registrations, writable, venueSuggestions = [] }: Props) {
+  const ah = useAdminHref();
   const router = useRouter();
   const { run, pending } = useAction();
   const [e, setE] = useState<EventInput>(initial);
@@ -38,7 +41,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
       success: id ? "Saved" : "Event created",
       onOk: (r) => {
         setSaved(e);
-        if (!id) router.replace(`/admin/events/${r.id}`);
+        if (!id) router.replace(`${ah()}/events/${r.id}`);
       },
     });
 
@@ -50,7 +53,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
       }}
       className="pb-28"
     >
-      <Link href="/admin/events" className="adm-label hover:text-gold">
+      <Link href={ah("/events")} className="adm-label hover:text-gold">
         ← Events
       </Link>
       <div className="mt-3">
@@ -98,13 +101,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Category">
-              <select className="adm-input" value={e.category} onChange={(ev) => set("category", ev.target.value as EventInput["category"])}>
-                {EVENT_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {categoryLabel(c)}
-                  </option>
-                ))}
-              </select>
+              <Select value={e.category} onChange={(v) => set("category", v as EventInput["category"])} options={EVENT_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))} ariaLabel="Category" />
             </Field>
             <Field label="Type of event" hint="What it is in plain words, e.g. Solo Singing, Street Play">
               <input className="adm-input" value={e.kind} maxLength={60} onChange={(ev) => set("kind", ev.target.value)} />
@@ -244,7 +241,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
                 refresh: false,
                 onOk: () => {
                   toast("Event deleted");
-                  router.replace("/admin/events");
+                  router.replace(ah("/events"));
                 },
               })
             }
@@ -255,7 +252,7 @@ export function EventEditor({ id, initial, registrations, writable, venueSuggest
       )}
 
       {writable && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/20 bg-[#060709]/95 backdrop-blur lg:left-[220px]">
+        <div className="adm-savebar fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-[#050507]">
           <div className="flex items-center justify-end gap-3 px-4 py-3 sm:px-6 lg:px-10">
             <span className="mr-auto text-[13px] text-parchment/50">{dirty ? "Unsaved changes" : id ? "All changes saved" : ""}</span>
             {dirty && id && (
@@ -295,21 +292,12 @@ function WhenAndWhere({
     <Card title="When and where">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Day" hint="Fest time (IST).">
-          <select
-            className="adm-input"
+          <Select
             value={e.scheduleDate}
-            onChange={(ev) => {
-              const day = ev.target.value;
-              patch(day ? { scheduleDate: day } : { scheduleDate: "", startTime: "", endTime: "" });
-            }}
-          >
-            <option value="">To be announced</option>
-            {FEST_DAYS.map((d) => (
-              <option key={d.date} value={d.date}>
-                {d.weekday}, {d.day} January
-              </option>
-            ))}
-          </select>
+            ariaLabel="Day"
+            onChange={(day) => patch(day ? { scheduleDate: day } : { scheduleDate: "", startTime: "", endTime: "" })}
+            options={[{ value: "", label: "To be announced" }, ...FEST_DAYS.map((d) => ({ value: d.date, label: `${d.weekday}, ${d.day} January` }))]}
+          />
         </Field>
         <Field label="Venue" hint="Type it the way it should appear. Venues used on other events are suggested.">
           <input

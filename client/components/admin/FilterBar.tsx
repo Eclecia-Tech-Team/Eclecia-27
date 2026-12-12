@@ -1,5 +1,7 @@
 "use client";
 
+import { FILTER_TRANSITION } from "./ui";
+
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -81,7 +83,7 @@ export function FilterBar({ placeholder = "Search…", fields = ANY, sections, g
     }
     next.delete("page");
     const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false, transitionTypes: [FILTER_TRANSITION] });
   };
 
   useEffect(() => {
@@ -299,7 +301,10 @@ export function FilterBar({ placeholder = "Search…", fields = ANY, sections, g
                   {s.options.map((o) => {
                     const on = params.get(s.param) === o.value;
                     return (
-                      <button key={o.value} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => set({ [s.param]: on ? null : o.value })}>
+                      <button key={o.value} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => {
+                          set({ [s.param]: on ? null : o.value });
+                          setOpen(false);
+                        }}>
                         {o.label}
                       </button>
                     );
@@ -317,7 +322,10 @@ export function FilterBar({ placeholder = "Search…", fields = ANY, sections, g
               {groups.map((g) => {
                 const on = params.get("group") === g.value;
                 return (
-                  <button key={g.value} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => set({ group: on ? null : g.value })}>
+                  <button key={g.value} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => {
+                      set({ group: on ? null : g.value });
+                      setOpen(false);
+                    }}>
                     {g.label}
                   </button>
                 );

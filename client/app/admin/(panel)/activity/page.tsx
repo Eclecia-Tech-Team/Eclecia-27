@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Activity" };
 
 export default async function AdminActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireArea("admins");
+  await requireArea("activity");
   const sp = await searchParams;
   const data = await listActivity({ q: one(sp.q), by: one(sp.by), page: Number(one(sp.page)) || 1 });
   return (

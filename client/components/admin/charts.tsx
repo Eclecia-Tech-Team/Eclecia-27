@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 
 /**
  * Hand-drawn SVG charts: no library, two series at most, and they inherit the
@@ -11,7 +11,6 @@ const GOLD = "#e3b04b";
 const BLUE = "#9bbfd0";
 
 export function TrendChart({ days, a, b, height = 190 }: { days: { date: string; signups: number; registrations: number }[]; a: string; b: string; height?: number }) {
-  const id = useId();
   const [hover, setHover] = useState<number | null>(null);
   const W = 720;
   const H = height;
@@ -49,12 +48,6 @@ export function TrendChart({ days, a, b, height = 190 }: { days: { date: string;
           setHover(Math.max(0, Math.min(days.length - 1, i)));
         }}
       >
-        <defs>
-          <linearGradient id={`${id}-g`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor={GOLD} stopOpacity="0.28" />
-            <stop offset="1" stopColor={GOLD} stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
           <g key={f}>
             <line x1={pad.l} x2={W - pad.r} y1={y(top * f)} y2={y(top * f)} stroke="rgba(236,228,210,0.07)" />
@@ -64,14 +57,14 @@ export function TrendChart({ days, a, b, height = 190 }: { days: { date: string;
           </g>
         ))}
         {days.map((d, i) => (i % Math.ceil(days.length / 6) === 0 || i === days.length - 1 ? <text key={d.date} x={x(i)} y={H - 5} textAnchor={i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"}>{label(d.date)}</text> : null))}
-        <path d={area("signups")} fill={`url(#${id}-g)`} />
+        <path d={area("signups")} fill={GOLD} fillOpacity={0.07} />
         <path d={path("registrations")} fill="none" stroke={BLUE} strokeWidth="1.5" strokeLinejoin="round" />
         <path d={path("signups")} fill="none" stroke={GOLD} strokeWidth="1.75" strokeLinejoin="round" />
         {hover !== null && h && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="rgba(236,228,210,0.25)" />
-            <circle cx={x(hover)} cy={y(h.signups)} r="3.5" fill="#0c0d10" stroke={GOLD} strokeWidth="1.5" />
-            <circle cx={x(hover)} cy={y(h.registrations)} r="3.5" fill="#0c0d10" stroke={BLUE} strokeWidth="1.5" />
+            <circle cx={x(hover)} cy={y(h.signups)} r="3.5" fill="#050507" stroke={GOLD} strokeWidth="1.5" />
+            <circle cx={x(hover)} cy={y(h.registrations)} r="3.5" fill="#050507" stroke={BLUE} strokeWidth="1.5" />
           </g>
         )}
       </svg>

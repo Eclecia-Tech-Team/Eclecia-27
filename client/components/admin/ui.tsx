@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Ticker } from "./ticker";
+import { useAdminRoute } from "./base";
+import { groupOf } from "./nav";
 
 /* ---------- Toasts ---------- */
 
@@ -27,15 +29,9 @@ export function Toaster() {
     return () => void listeners.delete(add);
   }, []);
   return (
-    <div className="pointer-events-none fixed bottom-5 right-5 z-[80] flex max-w-[calc(100vw-2.5rem)] flex-col gap-2" aria-live="polite">
+    <div className="adm-toasts pointer-events-none fixed bottom-5 right-5 z-[80] flex max-w-[calc(100vw-2.5rem)] flex-col gap-2" aria-live="polite">
       {items.map((t) => (
-        <div
-          key={t.id}
-          className={`adm-toast flex items-start gap-3 border bg-[#111216] px-4 py-3 text-[13.5px] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9)] ${
-            t.tone === "bad" ? "border-[#e57363]/50 text-[#f6b7ab]" : "border-[rgba(217,164,65,0.4)] text-parchment"
-          }`}
-        >
-          <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${t.tone === "bad" ? "bg-[#e57363]" : "bg-gold"}`} />
+        <div key={t.id} className="adm-toast" data-tone={t.tone}>
           {t.text}
         </div>
       ))}
@@ -189,28 +185,40 @@ export function Tag({ tone, children }: { tone?: "gold"; children: ReactNode }) 
   );
 }
 
-export function PageHeader({ title, sub, actions }: { /** No longer shown; the sidebar already says where you are. */ eyebrow?: string; title: string; sub?: ReactNode; actions?: ReactNode }) {
+/**
+ * The title of a screen: an optional eyebrow, the title in Cormorant (a second
+ * word, if given as `accent`, in gold italic, the way the site sets its titles),
+ * one line of context, and a gold-tipped rule under it all.
+ */
+export function PageHeader({ eyebrow, title, accent, sub, actions }: { /** Defaults to the screen's nav group. */ eyebrow?: string; title: string; accent?: string; sub?: ReactNode; actions?: ReactNode }) {
+  const route = useAdminRoute(usePathname());
+  const kicker = eyebrow ?? groupOf(route);
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-[var(--a-line)] pb-4">
+    <header className="adm-head">
       <div className="min-w-0">
-        <h1 className="adm-title text-parchment">{title}</h1>
-        {sub && <p className="mt-2 max-w-3xl text-[13.5px] leading-relaxed text-parchment/60">{sub}</p>}
+        {kicker && <p className="adm-eyebrow">{kicker}</p>}
+        <h1 className="adm-title text-parchment">
+          {title}
+          {accent && <em> {accent}</em>}
+        </h1>
+        {sub && <p className="adm-head-sub">{sub}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="adm-head-actions">{actions}</div>}
     </header>
   );
 }
 
+/** A section: a rule, a heading, then its content. Not a box. */
 export function Panel({ title, action, children, className = "", pad = true }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
     <section className={`adm-panel ${className}`}>
       {(title || action) && (
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--a-line)] px-5 py-3.5">
-          <h2 className="adm-label !text-parchment/60">{title}</h2>
+        <div className="adm-panel-head">
+          <h2>{title}</h2>
           {action}
         </div>
       )}
-      <div className={pad ? "p-5" : ""}>{children}</div>
+      <div className={pad ? "adm-panel-body" : ""}>{children}</div>
     </section>
   );
 }
@@ -245,9 +253,9 @@ export function Meter({ value, max, tone }: { value: number; max: number; tone?:
 
 export function Empty({ title, children }: { title?: string; children?: ReactNode }) {
   return (
-    <div className="adm-panel px-6 py-14 text-center">
-      {title && <p className="adm-h2 text-parchment">{title}</p>}
-      {children && <p className="mx-auto mt-2 max-w-md text-[14px] text-parchment/55">{children}</p>}
+    <div className="adm-empty">
+      {title && <p>{title}</p>}
+      {children && <p>{children}</p>}
     </div>
   );
 }
@@ -288,17 +296,17 @@ export function Drawer({ open, onClose, eyebrow, title, children, footer }: { op
     <>
       <div className="adm-scrim" onClick={onClose} aria-hidden />
       <aside className="adm-drawer" role="dialog" aria-modal="true">
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--a-line)] px-6 pb-5 pt-6">
+        <div className="adm-overlay-head">
           <div className="min-w-0">
             {eyebrow && <p className="adm-eyebrow mb-2">{eyebrow}</p>}
-            <div className="adm-h2 !text-[28px] text-parchment [overflow-wrap:anywhere]">{title}</div>
+            <div className="adm-h2 !text-[30px] text-parchment [overflow-wrap:anywhere]">{title}</div>
           </div>
           <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
             ✕
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--a-line)] px-6 py-4">{footer}</div>}
+        <div className="adm-overlay-body">{children}</div>
+        {footer && <div className="adm-overlay-foot">{footer}</div>}
       </aside>
     </>
   );
@@ -311,17 +319,17 @@ export function Modal({ open, onClose, eyebrow, title, children, footer, wide }:
     <>
       <div className="adm-scrim" onClick={onClose} aria-hidden />
       <div className="adm-modal" role="dialog" aria-modal="true" style={wide ? { width: "min(880px, calc(100vw - 32px))" } : undefined}>
-        <div className="flex items-start justify-between gap-4 px-7 pb-4 pt-6">
+        <div className="adm-overlay-head">
           <div>
             {eyebrow && <p className="adm-eyebrow mb-2">{eyebrow}</p>}
-            <div className="adm-h2 !text-[26px] text-parchment">{title}</div>
+            <div className="adm-h2 !text-[28px] text-parchment">{title}</div>
           </div>
           <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
             ✕
           </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-6">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--a-line)] px-7 py-4">{footer}</div>}
+        <div className="adm-overlay-body">{children}</div>
+        {footer && <div className="adm-overlay-foot">{footer}</div>}
       </div>
     </>
   );
@@ -397,6 +405,9 @@ export function CheckAll({ sel }: { sel: { all: boolean; some: boolean; toggleAl
 /* ---------- URL-driven filters ---------- */
 
 /** Read and write list filters in the query string, so views are linkable and survive refresh. */
+/** Tags a navigation that only changes filters: the screen cross-fades instead of sliding (see app/admin/(panel)/template.tsx). */
+export const FILTER_TRANSITION = "adm-filter";
+
 export function useQueryState() {
   const router = useRouter();
   const pathname = usePathname();
@@ -411,7 +422,7 @@ export function useQueryState() {
       }
       if (!("page" in patch)) next.delete("page");
       const qs = next.toString();
-      start(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
+      start(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false, transitionTypes: [FILTER_TRANSITION] }));
     },
     [params, pathname, router],
   );
