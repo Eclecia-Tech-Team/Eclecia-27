@@ -13,7 +13,8 @@ import MailTemplate from "@/lib/models/MailTemplate";
 import MailLog from "@/lib/models/MailLog";
 import CampusAmbassador from "@/lib/models/CampusAmbassador";
 import type { EventInput } from "@/lib/admin/event-input";
-import type { AdminArea, AdminRole } from "@/lib/admin/access";
+import { normalizeRole } from "@/lib/admin/access";
+import { listTeams, membersOf, type TeamMember, type TeamRow } from "@/lib/admin/teams";
 
 const oid = (id: string) => new mongoose.Types.ObjectId(id);
 const isId = (id: unknown): id is string => typeof id === "string" && /^[a-f\d]{24}$/i.test(id);
@@ -279,6 +280,8 @@ export async function listNotices(eventId?: string): Promise<NoticeRow[]> {
 
 export interface RegistrationFilter {
   eventId?: string;
+  /** Event POC: only these events, whatever else is asked for. */
+  scope?: string[] | null;
   status?: string;
   q?: string;
   /** Search only this: "name" | "email" | "phone" | "college" | "regid" | "team". */
@@ -313,6 +316,11 @@ export interface RegistrationRow {
 async function registrationQuery(f: RegistrationFilter) {
   const query: Record<string, unknown> = {};
   if (isId(f.eventId)) query.eventId = oid(f.eventId);
+  const scope = f.scope ? f.scope.filter(isId) : null;
+  if (scope) {
+    if (!isId(f.eventId)) query.eventId = { $in: scope.map(oid) };
+    else if (!scope.includes(f.eventId)) query.eventId = { $in: [] };
+  }
   if (f.status === "verified") query.verified = true;
   if (f.status === "unverified") query.verified = false;
   if (f.status === "checked-in") query.checkedIn = true;
@@ -325,19 +333,17 @@ async function registrationQuery(f: RegistrationFilter) {
   if (q) {
     const re = new RegExp(escapeRe(q), "i");
     // Within one event, search only its registrants so common names never get cut off.
-    const scope = isId(f.eventId)
-      ? { _id: { $in: await Registration.distinct("participant", { eventId: oid(f.eventId) }) } }
-      : {};
+    const usersIn = isId(f.eventId) || scope ? { _id: { $in: await Registration.distinct("participant", { eventId: query.eventId }) } } : {};
     // `qin` narrows the search to one thing ("Search email for: …"); without it, everything is searched.
     const USER_FIELDS: Record<string, string[]> = { name: ["fullName", "username"], email: ["email"], phone: ["phoneNumber"], college: ["college"] };
     const userFields = f.qin ? (USER_FIELDS[f.qin] ?? []) : ["email", "username", "fullName", "phoneNumber"];
     const inTeams = !f.qin || f.qin === "team";
     const [users, teams] = await Promise.all([
       userFields.length
-        ? User.find({ ...scope, $or: userFields.map((k) => ({ [k]: re })) }).select("_id").limit(5000).lean<{ _id: mongoose.Types.ObjectId }[]>()
+        ? User.find({ ...usersIn, $or: userFields.map((k) => ({ [k]: re })) }).select("_id").limit(5000).lean<{ _id: mongoose.Types.ObjectId }[]>()
         : [],
       inTeams
-        ? Team.find({ ...(isId(f.eventId) ? { eventId: oid(f.eventId) } : {}), $or: [{ teamCode: re }, { teamName: re }] }).select("_id").limit(2000).lean<{ _id: mongoose.Types.ObjectId }[]>()
+        ? Team.find({ ...(query.eventId ? { eventId: query.eventId } : {}), $or: [{ teamCode: re }, { teamName: re }] }).select("_id").limit(2000).lean<{ _id: mongoose.Types.ObjectId }[]>()
         : [],
     ]);
     const any: Record<string, unknown>[] = [];
@@ -461,6 +467,76 @@ export async function listRegistrations(f: RegistrationFilter) {
   };
   return { total, verified, checkedIn, breakdown, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map(toRow) };
 }
+
+/* ---------- Entries: one row per solo entry, one per team ---------- */
+
+export type EntryRow = { kind: "solo"; reg: RegistrationRow } | { kind: "team"; team: TeamRow; members: TeamMember[] };
+
+/** A team is confirmed once every member's entry is (for a paid event, once the team has paid). */
+export const teamConfirmed = (t: TeamRow) => t.size > 0 && t.verified >= t.size;
+
+/**
+ * The registrations list as people think of it: a solo entry is one row, a team
+ * is one row (its members open under it). Filters: event, solo/team,
+ * confirmed or not, ambassador code, search. Newest first.
+ */
+export async function listEntries(f: { eventId?: string; scope?: string[] | null; kind?: string; status?: string; q?: string; ref?: string; page?: number }) {
+  await connect();
+  const status = f.status === "verified" || f.status === "unverified" ? f.status : undefined;
+  const wantSolo = f.kind !== "team";
+  const wantTeams = f.kind !== "solo";
+
+  const [solos, allTeams] = await Promise.all([
+    wantSolo
+      ? registrationQuery({ eventId: f.eventId, scope: f.scope, kind: "solo", status, q: f.q, ref: f.ref }).then((query) =>
+          Registration.find(query).select("_id createdAt verified checkedIn referredByCode").sort({ createdAt: -1 }).lean<{ _id: mongoose.Types.ObjectId; createdAt: Date; verified: boolean; checkedIn: boolean; referredByCode?: string }[]>(),
+        )
+      : Promise.resolve([]),
+    wantTeams ? listTeams({ eventId: f.eventId, scope: f.scope, q: f.q }) : Promise.resolve([] as TeamRow[]),
+  ]);
+
+  let teams = allTeams;
+  if (status) teams = teams.filter((t) => teamConfirmed(t) === (status === "verified"));
+  const referredTeams = new Set(
+    teams.length
+      ? (await Registration.distinct("teamId", { teamId: { $in: teams.map((t) => oid(t.id)) }, referredByCode: f.ref?.trim() ? f.ref.trim().toUpperCase() : { $exists: true, $nin: [null, ""] } })).map(String)
+      : [],
+  );
+  if (f.ref?.trim()) teams = teams.filter((t) => referredTeams.has(t.id));
+
+  const items = [
+    ...solos.map((r) => ({ kind: "solo" as const, id: String(r._id), at: r.createdAt.getTime() })),
+    ...teams.map((t) => ({ kind: "team" as const, id: t.id, at: new Date(t.createdAt).getTime() })),
+  ].sort((a, b) => b.at - a.at);
+
+  const total = items.length;
+  const page = Math.min(Math.max(1, f.page ?? 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const slice = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const soloIds = slice.filter((i) => i.kind === "solo").map((i) => oid(i.id));
+  const regs = soloIds.length ? (await populateReg(Registration.find({ _id: { $in: soloIds } })).lean<PopulatedReg[]>()).map(toRow) : [];
+  const regById = new Map(regs.map((r) => [r.id, r]));
+  const teamById = new Map(teams.map((t) => [t.id, t]));
+  const members = await membersOf(slice.filter((i) => i.kind === "team").map((i) => teams.find((t) => t.id === i.id)!).filter(Boolean));
+  const rows: EntryRow[] = slice.flatMap((i): EntryRow[] => {
+    if (i.kind === "solo") {
+      const reg = regById.get(i.id);
+      return reg ? [{ kind: "solo", reg }] : [];
+    }
+    const team = teamById.get(i.id);
+    return team ? [{ kind: "team", team, members: members.get(team.id) ?? [] }] : [];
+  });
+
+  const stats = {
+    solo: solos.length,
+    teams: teams.length,
+    members: teams.reduce((n, t) => n + t.size, 0),
+    confirmed: solos.filter((r) => r.verified).length + teams.filter(teamConfirmed).length,
+    checkedIn: solos.filter((r) => r.checkedIn).length + teams.reduce((n, t) => n + t.checkedIn, 0),
+    referred: solos.filter((r) => r.referredByCode).length + teams.filter((t) => referredTeams.has(t.id)).length,
+  };
+  return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows, stats };
+}
+export type EntriesData = Awaited<ReturnType<typeof listEntries>>;
 
 /** Everything matching the filter, for CSV export. */
 export async function exportRegistrations(f: RegistrationFilter) {
@@ -602,18 +678,23 @@ export async function getResultEditor(eventId: string) {
 export async function listAdmins() {
   await connect();
   const admins = await AdminUser.find()
-    .select("email role areas invitedBy passwordSetAt lastLoginAt createdAt")
+    .select("email role events invitedBy passwordSetAt lastLoginAt createdAt")
     .sort({ createdAt: 1 })
-    .lean<{ _id: mongoose.Types.ObjectId; email: string; role: AdminRole; areas?: AdminArea[]; invitedBy: string; passwordSetAt?: Date | null; lastLoginAt?: Date | null }[]>();
-  return admins.map((a) => ({
-    id: a._id.toString(),
-    email: a.email,
-    role: a.role,
-    areas: a.areas ?? [],
-    invitedBy: a.invitedBy,
-    joined: Boolean(a.passwordSetAt),
-    lastLoginAt: iso(a.lastLoginAt),
-  }));
+    .lean<{ _id: mongoose.Types.ObjectId; email: string; role: string; events?: string[]; invitedBy: string; passwordSetAt?: Date | null; lastLoginAt?: Date | null }[]>();
+  return admins.map((a) => {
+    const role = normalizeRole(a.role) ?? "fest_poc";
+    return {
+      id: a._id.toString(),
+      email: a.email,
+      role,
+      /** Still stored under a retired role; shown so someone re-picks it. */
+      legacy: role !== a.role,
+      events: role === "event_poc" ? (a.events ?? []) : [],
+      invitedBy: a.invitedBy,
+      joined: Boolean(a.passwordSetAt),
+      lastLoginAt: iso(a.lastLoginAt),
+    };
+  });
 }
 export type AdminRow = Awaited<ReturnType<typeof listAdmins>>[number];
 

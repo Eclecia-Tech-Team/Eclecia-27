@@ -1,8 +1,9 @@
 import { one, requireArea } from "@/lib/admin/page-guard";
-import { can } from "@/lib/admin/access";
+import { can, canExport } from "@/lib/admin/access";
 import { listParticipants, participantTotals } from "@/lib/admin/queries";
 import { PageHeader } from "@/components/admin/ui";
 import { ParticipantsDesk } from "@/components/admin/ParticipantsDesk";
+import { adminPath } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Participants" };
@@ -19,14 +20,16 @@ export default async function AdminParticipantsPage({ searchParams }: { searchPa
         title="Participants"
         sub="Everyone with an account. Open a person to see their registrations, fix their details, or contact them."
         actions={
+          canExport(admin) && (
           <>
-            <a className="adm-btn" href={`/api/admin/export/participants?format=xlsx${filter ? `&filter=${filter}` : ""}`}>
+            <a className="adm-btn" href={`${adminPath()}/export/participants?format=xlsx${filter ? `&filter=${filter}` : ""}`}>
               Excel
             </a>
-            <a className="adm-btn" href={`/api/admin/export/participants?format=csv${filter ? `&filter=${filter}` : ""}`}>
+            <a className="adm-btn" href={`${adminPath()}/export/participants?format=csv${filter ? `&filter=${filter}` : ""}`}>
               CSV
             </a>
           </>
+          )
         }
       />
       <ParticipantsDesk
@@ -38,7 +41,7 @@ export default async function AdminParticipantsPage({ searchParams }: { searchPa
           manageRegs: can(admin, "registrations", true),
           verify: can(admin, "registrations", true) || can(admin, "payments", true),
           checkin: can(admin, "checkin", true),
-          mail: can(admin, "mail"),
+          mail: can(admin, "mail", true),
         }}
       />
     </>

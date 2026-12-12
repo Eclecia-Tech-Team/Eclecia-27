@@ -1,9 +1,10 @@
 import { one, requireArea } from "@/lib/admin/page-guard";
-import { can } from "@/lib/admin/access";
+import { can, canExport } from "@/lib/admin/access";
 import { listAmbassadors } from "@/lib/admin/ambassadors";
 import { getSettings } from "@/lib/settings";
 import { PageHeader } from "@/components/admin/ui";
 import { AmbassadorsDesk } from "@/components/admin/AmbassadorsDesk";
+import { adminPath } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ambassadors" };
@@ -25,14 +26,16 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
         title="Ambassadors"
         sub="The campus ambassador programme: who's in, whose code is bringing people, and who has earned what was promised."
         actions={
+          canExport(admin) && (
           <>
-            <a className="adm-btn" href={`/api/admin/export/ambassadors?format=xlsx${qs ? `&${qs}` : ""}`}>
+            <a className="adm-btn" href={`${adminPath()}/export/ambassadors?format=xlsx${qs ? `&${qs}` : ""}`}>
               Excel
             </a>
-            <a className="adm-btn" href={`/api/admin/export/ambassadors?format=csv${qs ? `&${qs}` : ""}`}>
+            <a className="adm-btn" href={`${adminPath()}/export/ambassadors?format=csv${qs ? `&${qs}` : ""}`}>
               CSV
             </a>
           </>
+          )
         }
       />
       <AmbassadorsDesk
@@ -49,7 +52,7 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
         programOpen={settings.ambassadorProgramOpen}
         autoApprove={settings.ambassadorAutoApprove}
         writable={can(admin, "ambassadors", true)}
-        canMail={can(admin, "mail")}
+        canMail={can(admin, "mail", true)}
         canSeeRegs={can(admin, "registrations")}
       />
     </>

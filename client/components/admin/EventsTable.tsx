@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import { categoryLabel } from "@/constants/event-categories";
 import type { EventRow } from "@/lib/admin/queries";
 import { bulkSetOpen, duplicateEvent, setEventOpen } from "@/lib/admin/actions/events";
-import { Board, Cell, Fact, Facts, RankList, Reading, Readings, Split, tally } from "./board";
+import { Board, Cell, RankList, Reading, Readings, Split, tally } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Badge, Button, CheckAll, Meter, SortTh, Switch, num, rupees, useAction, useQueryState, useSelection, useSort } from "./ui";
+import { useAdminHref } from "./base";
 
-export function EventsTable({ events, writable }: { events: EventRow[]; writable: boolean }) {
+export function EventsTable({ events, writable, stats = true, entriesLink = true }: { events: EventRow[]; writable: boolean; /** Show the summary figures above the table. */ stats?: boolean; /** Entry counts link to Registrations. */ entriesLink?: boolean }) {
+  const ah = useAdminHref();
   const router = useRouter();
   const { run, pending } = useAction();
   const { get } = useQueryState();
@@ -44,34 +46,23 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
 
   return (
     <>
-      <Board>
-        <Readings>
-          <Reading label="Events" value={num(events.length)} note={`${num(events.filter((e) => e.isActive).length)} open`} tone="gold" />
-          <Reading label="Entries" value={num(regs)} note={`${num(events.reduce((n, e) => n + e.verified, 0))} confirmed`} />
-          <Reading label="Checked in" value={num(events.reduce((n, e) => n + e.checkedIn, 0))} note="across all events" />
-          <Reading label="Team events" value={num(events.filter((e) => e.isTeamEvent).length)} note={`${num(events.reduce((n, e) => n + e.teams, 0))} teams`} />
-          <Reading label="Paid events" value={num(events.filter((e) => e.isPaidEvent).length)} note={`${num(events.filter((e) => e.isPaidEvent && !e.fees).length)} with no fee set`} />
-          <Reading label="No entries yet" value={num(events.filter((e) => !e.registrations).length)} note="events nobody picked" />
-          <Reading label="Not scheduled" value={num(events.filter((e) => !e.when).length)} note="no day or time" />
-          <Reading label="No rules yet" value={num(events.filter((e) => e.rules === 0).length)} note="rules list empty" />
-        </Readings>
-        <Cell span={4} title="Entries by category" meta={`${num(regs)} entries`}>
-          <Split parts={tally(events, (e) => categoryLabel(e.category), (e) => e.registrations)} />
-        </Cell>
-        <Cell span={4} title="Busiest events" meta="by entries">
-          <RankList rows={events} by={(e) => (e.kind ? `${e.name} (${e.kind})` : e.name)} weight={(e) => e.registrations} limit={5} empty="No entries yet." />
-        </Cell>
-        <Cell span={4} title="Still to set up" meta="before the fest">
-          <Facts>
-            <Fact k="No day or time" v={num(events.filter((e) => !e.when).length)} />
-            <Fact k="No venue" v={num(events.filter((e) => !e.venue).length)} />
-            <Fact k="No rules" v={num(events.filter((e) => e.rules === 0).length)} />
-            <Fact k="Paid, fee missing" v={num(events.filter((e) => e.isPaidEvent && !e.fees).length)} />
-            <Fact k="No type of event" v={num(events.filter((e) => !e.kind).length)} />
-            <Fact k="Closed for registration" v={num(events.filter((e) => !e.isActive).length)} />
-          </Facts>
-        </Cell>
-      </Board>
+      {stats && (
+        <Board>
+          <Readings>
+            <Reading label="Events" value={num(events.length)} note={`${num(events.filter((e) => e.isActive).length)} open`} tone="gold" />
+            <Reading label="Entries" value={num(regs)} note={`${num(events.reduce((n, e) => n + e.verified, 0))} confirmed`} />
+            <Reading label="Checked in" value={num(events.reduce((n, e) => n + e.checkedIn, 0))} note="across all events" />
+            <Reading label="Team events" value={num(events.filter((e) => e.isTeamEvent).length)} note={`${num(events.reduce((n, e) => n + e.teams, 0))} teams`} />
+            <Reading label="Paid events" value={num(events.filter((e) => e.isPaidEvent).length)} note={`${num(events.filter((e) => e.isPaidEvent && !e.fees).length)} with no fee set`} />
+          </Readings>
+          <Cell span={6} title="Entries by category" meta={`${num(regs)} entries`}>
+            <Split parts={tally(events, (e) => categoryLabel(e.category), (e) => e.registrations)} />
+          </Cell>
+          <Cell span={6} title="Busiest events" meta="by entries">
+            <RankList rows={events} by={(e) => (e.kind ? `${e.name} (${e.kind})` : e.name)} weight={(e) => e.registrations} limit={5} empty="No entries yet." />
+          </Cell>
+        </Board>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterBar
@@ -134,7 +125,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                   </td>
                 )}
                 <td>
-                  <Link href={`/admin/events/${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                  <Link href={`${ah()}/events/${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
                     {e.name}
                   </Link>
                   <div className="text-[12px] text-parchment/45">
@@ -154,7 +145,8 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                 </td>
                 <td className="r adm-num text-parchment/75">{e.isPaidEvent ? rupees(e.fees) : "Free"}</td>
                 <td>
-                  <Link href={`/admin/registrations?event=${e.id}`} className="group block">
+                  {entriesLink ? (
+                  <Link href={`${ah()}/registrations?event=${e.id}`} className="group block">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="adm-num text-parchment group-hover:text-[#ffd875]">{num(e.registrations)}</span>
                       <span className="adm-num text-[12px] text-parchment/45">
@@ -163,6 +155,17 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                     </div>
                     {e.cap ? <div className="mt-1.5"><Meter value={e.entries} max={e.cap} /></div> : null}
                   </Link>
+                  ) : (
+                  <div className="block">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="adm-num text-parchment group-hover:text-[#ffd875]">{num(e.registrations)}</span>
+                      <span className="adm-num text-[12px] text-parchment/45">
+                        {e.cap ? `${e.entries}/${e.cap} ${e.isTeamEvent ? "teams" : "seats"}` : e.isTeamEvent ? `${e.teams} teams` : ""}
+                      </span>
+                    </div>
+                    {e.cap ? <div className="mt-1.5"><Meter value={e.entries} max={e.cap} /></div> : null}
+                  </div>
+                  )}
                 </td>
                 <td className="r">{e.rules ? <span className="adm-num text-parchment/65">{e.rules}</span> : <Badge tone="warn">None</Badge>}</td>
                 <td>
@@ -182,7 +185,7 @@ export function EventsTable({ events, writable }: { events: EventRow[]; writable
                       variant="ghost"
                       size="sm"
                       disabled={pending}
-                      onClick={() => run(() => duplicateEvent(e.id), { success: "Copied. It starts closed.", refresh: false, onOk: (r) => router.push(`/admin/events/${r.id}`) })}
+                      onClick={() => run(() => duplicateEvent(e.id), { success: "Copied. It starts closed.", refresh: false, onOk: (r) => router.push(`${ah()}/events/${r.id}`) })}
                     >
                       Duplicate
                     </Button>

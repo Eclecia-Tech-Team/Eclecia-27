@@ -6,6 +6,7 @@ import type { TeamDetail } from "@/lib/admin/teams";
 import { disbandTeam, loadTeam, removeTeamMember, renameTeam } from "@/lib/admin/actions/teams";
 import { setTeamPayment } from "@/lib/admin/actions/registrations";
 import { Badge, Button, ConfirmButton, Copy, Drawer, Initial, Segmented, Tag, fmtDay, rupees, toast, useAction } from "./ui";
+import { useAdminHref } from "./base";
 
 export interface TeamPerms {
   manage: boolean;
@@ -15,6 +16,7 @@ export interface TeamPerms {
 
 /** One team: its members, its payment, and the things only staff can do to it. */
 export function TeamDrawer({ id, onClose, perms, onOpenPerson }: { id: string | null; onClose: () => void; perms: TeamPerms; onOpenPerson?: (userId: string) => void }) {
+  const ah = useAdminHref();
   const [state, setState] = useState<{ for: string; team: TeamDetail | null; error?: string } | null>(null);
   const [name, setName] = useState<string | null>(null);
   const { run, pending } = useAction();
@@ -49,7 +51,7 @@ export function TeamDrawer({ id, onClose, perms, onOpenPerson }: { id: string | 
         t && (
           <>
             {perms.mail && (
-              <Link href={`/admin/mail?to=team:${t.id}`} className="adm-btn">
+              <Link href={`${ah()}/mail?to=team:${t.id}`} className="adm-btn">
                 Email team
               </Link>
             )}

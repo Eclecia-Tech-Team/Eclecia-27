@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ParticipantRow } from "@/lib/admin/queries";
-import { Board, Cell, RankList, Reading, Readings, Split } from "./board";
+import { Board, Cell, RankList, Reading, Readings } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { PersonDrawer, type PersonPerms } from "./PersonDrawer";
 import { TeamDrawer } from "./TeamDrawer";
 import { Badge, Button, CheckAll, Empty, Initial, Pager, SortTh, fmtDay, num, pct, useQueryState, useSelection, useSort } from "./ui";
+import { useAdminHref } from "./base";
 
 type Data = { total: number; page: number; pages: number; rows: ParticipantRow[] };
 type Totals = { total: number; complete: number; unverified: number; google: number; thisWeek: number; registered: number; days: number[]; collegeCount: number; colleges: { name: string; n: number }[]; streams: { name: string; n: number }[] };
 
 export function ParticipantsDesk({ data, totals, perms, initialPerson }: { data: Data; totals: Totals; perms: PersonPerms; initialPerson: string }) {
+  const ah = useAdminHref();
   const router = useRouter();
   const { get, pending: filtering } = useQueryState();
   const [person, setPerson] = useState<string | null>(initialPerson || null);
@@ -33,26 +35,13 @@ export function ParticipantsDesk({ data, totals, perms, initialPerson }: { data:
         <Readings>
           <Reading label="Accounts" value={num(totals.total)} note={`+${num(totals.thisWeek)} this week`} tone="gold" spark={totals.days} />
           <Reading label="Registered for an event" value={num(totals.registered)} note={pct(totals.registered, totals.total)} />
-          <Reading label="Not registered" value={num(totals.total - totals.registered)} note="worth a reminder mail" />
-          <Reading label="Profile complete" value={num(totals.complete)} note={pct(totals.complete, totals.total)} />
           <Reading label="Profile incomplete" value={num(totals.total - totals.complete)} note="cannot register yet" />
-          <Reading label="Email not verified" value={num(totals.unverified)} note={pct(totals.unverified, totals.total)} />
-          <Reading label="Google sign-in" value={num(totals.google)} note={pct(totals.google, totals.total)} />
           <Reading label="Colleges" value={num(totals.collegeCount)} note="as typed by people" />
         </Readings>
-        <Cell span={4} title="Sign-up to registration" meta={`${num(totals.total)} accounts`}>
-          <Split
-            parts={[
-              { name: "Registered for an event", n: totals.registered },
-              { name: "Profile done, not registered", n: Math.max(0, totals.complete - totals.registered) },
-              { name: "Profile incomplete", n: totals.total - totals.complete },
-            ]}
-          />
-        </Cell>
-        <Cell span={4} title="Colleges" meta="by accounts">
+        <Cell span={6} title="Colleges" meta="by accounts">
           <RankList rows={totals.colleges} by={(c) => c.name} weight={(c) => c.n} limit={5} empty="No colleges on file yet." />
         </Cell>
-        <Cell span={4} title="Course or stream" meta="by accounts">
+        <Cell span={6} title="Course or stream" meta="by accounts">
           <RankList rows={totals.streams} by={(c) => c.name} weight={(c) => c.n} limit={5} empty="Nobody has filled this in yet." />
         </Cell>
       </Board>
@@ -151,7 +140,7 @@ export function ParticipantsDesk({ data, totals, perms, initialPerson }: { data:
         <div className="adm-bulk">
           <span className="adm-num text-[13px] text-parchment/80">{sel.selected.length} selected</span>
           {perms.mail && (
-            <Button size="sm" variant="primary" onClick={() => router.push(`/admin/mail?to=${sel.selected.map((id) => `person:${id}`).join(",")}`)}>
+            <Button size="sm" variant="primary" onClick={() => router.push(`${ah()}/mail?to=${sel.selected.map((id) => `person:${id}`).join(",")}`)}>
               Email them
             </Button>
           )}

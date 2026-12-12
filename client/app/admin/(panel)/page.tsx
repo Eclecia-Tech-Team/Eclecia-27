@@ -2,13 +2,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { categoryLabel } from "@/constants/event-categories";
 import { requireArea } from "@/lib/admin/page-guard";
-import { can, canManageAdmins } from "@/lib/admin/access";
+import { can, canSeeActivity } from "@/lib/admin/access";
 import { getDashboard } from "@/lib/admin/insights";
 import { getSettings } from "@/lib/settings";
 import { TrendChart } from "@/components/admin/charts";
 import { Cell, Fact, Rank, Reading, Split } from "@/components/admin/board";
 import { PageHeader } from "@/components/admin/ui";
 import { num, pct, rupees } from "@/lib/admin/format";
+import { adminPath } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
@@ -28,15 +29,13 @@ const zero = (n: number, text = num(n)) => (n ? text : <span className="adm-zero
 export default async function OverviewPage() {
   const admin = await requireArea("overview");
   const [d, settings] = await Promise.all([getDashboard(), getSettings()]);
-  const maxEvent = Math.max(1, ...d.eventRows.map((e) => e.total));
+  const maxEvent = Math.max(1, ...d.eventRows.map((e) => e.units));
   const maxHeat = Math.max(1, ...d.heat.flat());
   const peak = d.heat.flatMap((row, w) => row.map((n, h) => ({ n, w, h }))).sort((a, b) => b.n - a.n)[0];
   const last14 = d.days.slice(-14);
   const worldTotal = d.worlds.reduce((n, w) => n + w.registrations, 0);
-  const signIns = d.providers.reduce((n, p) => n + p.n, 0);
   const maxCollege = Math.max(1, ...d.colleges.map((c) => c.n));
   const maxRef = Math.max(1, ...d.topRefs.map((r) => r.n));
-  const best = d.days.reduce((a, b) => (b.registrations > a.registrations ? b : a), d.days[0]);
   const totals = d.eventRows.reduce((t, e) => ({ teams: t.teams + e.teams, collected: t.collected + e.collected, due: t.due + e.due }), { teams: 0, collected: 0, due: 0 });
 
   return (
@@ -51,11 +50,11 @@ export default async function OverviewPage() {
         }
         actions={
           <>
-            <a className="adm-btn" data-size="sm" href={`/api/admin/export/registrations?format=${"xlsx"}`}>
+            <a className="adm-btn" data-size="sm" href={`${adminPath()}/export/registrations?format=${"xlsx"}`}>
               Export registrations
             </a>
             {!settings.registrationsOpen && (
-              <Link href="/admin/settings" className="adm-btn" data-size="sm" data-variant="primary">
+              <Link href={adminPath("/settings")} className="adm-btn" data-size="sm" data-variant="primary">
                 Open settings
               </Link>
             )}
@@ -66,7 +65,6 @@ export default async function OverviewPage() {
       <div className="adm-board">
         <section data-span="12" className="adm-readings">
           <Reading label="Registrations" value={num(d.regs)} tone="gold" note={`+${num(d.today.registrations)} today`} spark={last14.map((x) => x.registrations)} />
-          <Reading label="Last 7 days" value={num(d.week.registrations)} note={`best day ${num(best.registrations)}`} />
           <Reading label="Accounts" value={num(d.users)} note={`+${num(d.today.signups)} today`} spark={last14.map((x) => x.signups)} />
           <Reading label="Confirmed" value={num(d.verified)} note={`${pct(d.verified, d.regs)} of entries`} />
           <Reading label="Collected" value={rupees(d.collected)} note={`${num(d.paidEvents)} paid events`} />
@@ -101,7 +99,7 @@ export default async function OverviewPage() {
           <p className="mt-3 text-[12px] text-parchment/50">Each square is one hour of one weekday, India time. Brighter means more registrations. Useful for timing a reminder mail.</p>
         </Cell>
 
-        <Cell span={8} pad={false} title={`All ${num(d.events)} events`} link={can(admin, "events") ? { href: "/admin/events", label: "Edit events" } : undefined}>
+        <Cell span={8} pad={false} title={`All ${num(d.events)} events`} link={can(admin, "events") ? { href: adminPath("/events"), label: "Edit events" } : undefined}>
           <div className="overflow-x-auto">
             <table className="adm-table adm-matrix min-w-[700px]">
               <thead>
@@ -109,7 +107,7 @@ export default async function OverviewPage() {
                   <th>Event</th>
                   <th>Type</th>
                   <th>Entry</th>
-                  <th className="w-[11%]">Entries / confirmed</th>
+                  <th className="w-[12%]">Confirmed / entries</th>
                   <th className="r">In</th>
                   <th className="r">Teams</th>
                   <th className="r">Collected</th>
@@ -121,7 +119,7 @@ export default async function OverviewPage() {
                   <tr key={e.id} data-closed={!e.isActive}>
                     <td className="whitespace-nowrap">
                       <i className={`adm-dot ${e.isActive ? "text-[var(--a-ok)]" : "text-parchment/25"}`} title={e.isActive ? "Open for registration" : "Closed"} />
-                      <Link href={`/admin/registrations?event=${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                      <Link href={`${adminPath()}/registrations?event=${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
                         {e.name}
                       </Link>
                     </td>
@@ -134,12 +132,12 @@ export default async function OverviewPage() {
                     <td>
                       <div className="adm-bar">
                         <u>
-                          <s style={{ width: `${(e.total / maxEvent) * 100}%` }} />
-                          <s style={{ width: `${(e.verified / maxEvent) * 100}%` }} />
+                          <s style={{ width: `${(e.units / maxEvent) * 100}%` }} />
+                          <s style={{ width: `${(e.unitsConfirmed / maxEvent) * 100}%` }} />
                         </u>
-                        <span className="w-[52px] text-right text-parchment/85">
-                          {zero(e.total)}
-                          <span className="text-parchment/40"> / {num(e.verified)}</span>
+                        <span className="w-[64px] text-right text-parchment/85" title={e.isTeamEvent ? `${e.unitsConfirmed} of ${e.units} teams confirmed` : `${e.unitsConfirmed} of ${e.units} entries confirmed`}>
+                          {zero(e.unitsConfirmed)}
+                          <span className="text-parchment/40"> / {num(e.units)}</span>
                         </span>
                       </div>
                     </td>
@@ -156,7 +154,7 @@ export default async function OverviewPage() {
                     {num(d.events)} events · {num(d.open)} open · {num(d.teamEvents)} team · {num(d.paidEvents)} paid
                   </td>
                   <td className="r">
-                    {num(d.regs)} / {num(d.verified)}
+                    {num(d.eventRows.reduce((n, e) => n + e.unitsConfirmed, 0))} / {num(d.eventRows.reduce((n, e) => n + e.units, 0))}
                   </td>
                   <td className="r">{num(d.checkedIn)}</td>
                   <td className="r">{num(totals.teams)}</td>
@@ -168,33 +166,19 @@ export default async function OverviewPage() {
           </div>
         </Cell>
 
-        <div data-span="4" className="flex flex-col divide-y divide-[var(--a-line-2)]">
+        <div data-span="4" className="adm-stack">
           <Cell title="Needs attention">
-            <Attention href="/admin/payments?status=pending" n={d.awaiting} label="Payments waiting to be confirmed" show={can(admin, "payments")} />
-            <Attention href="/admin/participants?filter=incomplete" n={d.users - d.complete} label="Accounts with an incomplete profile" show={can(admin, "participants")} />
-            <Attention href="/admin/participants?filter=unregistered" n={d.users - d.registrants} label="Accounts not registered for anything" show={can(admin, "participants")} />
-            <Attention href="/admin/events?show=closed" n={d.events - d.open} label="Events closed for registration" show={can(admin, "events")} />
-            <Attention href="/admin/ambassadors?status=pending" n={d.ambassadors - d.activeAmbassadors} label="Ambassadors not active yet" show={can(admin, "ambassadors")} />
-          </Cell>
-
-          <Cell title="From account to gate" meta="people, then entries">
-            <Rank label="Accounts created" n={d.users} of={d.users} />
-            <Rank label="Email verified" n={d.emailVerified} of={d.users} />
-            <Rank label="Profile complete" n={d.complete} of={d.users} />
-            <Rank label="Registered for an event" n={d.registrants} of={d.users} />
-            <div className="h-3" />
-            <Rank label="Entries made" n={d.regs} of={d.regs} tone="info" />
-            <Rank label="Entries confirmed" n={d.verified} of={d.regs} tone="info" />
-            <Rank label="Checked in at the gate" n={d.checkedIn} of={d.regs} tone="info" />
+            <Attention href={adminPath("/payments?status=pending")} n={d.awaiting} label="Payments waiting to be confirmed" show={can(admin, "payments")} />
+            <Attention href={adminPath("/participants?filter=incomplete")} n={d.users - d.complete} label="Accounts with an incomplete profile" show={can(admin, "participants")} />
+            <Attention href={adminPath("/participants?filter=unregistered")} n={d.users - d.registrants} label="Accounts not registered for anything" show={can(admin, "participants")} />
+            <Attention href={adminPath("/events?show=closed")} n={d.events - d.open} label="Events closed for registration" show={can(admin, "events")} />
+            <Attention href={adminPath("/ambassadors?status=pending")} n={d.ambassadors - d.activeAmbassadors} label="Ambassadors not active yet" show={can(admin, "ambassadors")} />
           </Cell>
 
           <Cell title="Entries by category" meta={`${num(worldTotal)} entries`}>
             <Split parts={d.worlds.map((w) => ({ name: categoryLabel(w.name), n: w.registrations }))} />
           </Cell>
 
-          <Cell title="How people sign in" meta={`${num(signIns)} accounts`}>
-            <Split parts={d.providers} />
-          </Cell>
         </div>
 
         <Cell span={4} title="Colleges by entries" meta={`${num(d.collegeCount)} colleges`}>
@@ -204,7 +188,7 @@ export default async function OverviewPage() {
           {!d.colleges.length && <p className="text-[12.5px] text-parchment/50">No registrations yet.</p>}
         </Cell>
 
-        <Cell span={4} title="Ambassadors bringing people in" meta={`${num(d.referred)} referred entries`} link={can(admin, "ambassadors") ? { href: "/admin/ambassadors", label: "All" } : undefined}>
+        <Cell span={4} title="Ambassadors bringing people in" meta={`${num(d.referred)} referred entries`} link={can(admin, "ambassadors") ? { href: adminPath("/ambassadors"), label: "All" } : undefined}>
           {d.topRefs.map((r) => (
             <Rank key={r.code} label={`${r.name}${r.college ? ` · ${r.college}` : ""}`} n={r.n} of={maxRef} note={r.code} bar />
           ))}
@@ -231,7 +215,8 @@ export default async function OverviewPage() {
           </dl>
         </Cell>
 
-        <Cell span={6} pad={false} title="Latest registrations" link={{ href: "/admin/registrations", label: "All registrations" }}>
+        {admin.role !== "fest_poc" && (
+        <Cell span={6} pad={false} title="Latest registrations" link={{ href: adminPath("/registrations"), label: "All registrations" }}>
           <ul className="adm-feed">
             {d.recentRegs.map((r) => (
               <li key={r.id}>
@@ -245,8 +230,10 @@ export default async function OverviewPage() {
             {!d.recentRegs.length && <li className="!block text-parchment/50">Nobody has registered yet.</li>}
           </ul>
         </Cell>
+        )}
 
-        <Cell span={6} pad={false} title="What admins did" link={canManageAdmins(admin) ? { href: "/admin/activity", label: "Full log" } : undefined}>
+        {canSeeActivity(admin) && (
+        <Cell span={6} pad={false} title="What admins did" link={{ href: adminPath("/activity"), label: "Full log" }}>
           <ul className="adm-feed">
             {d.activity.map((a) => (
               <li key={a.id}>
@@ -261,6 +248,7 @@ export default async function OverviewPage() {
             {!d.activity.length && <li className="!block text-parchment/50">Nothing yet. Payments, check-in fixes and edits show up here.</li>}
           </ul>
         </Cell>
+        )}
       </div>
     </>
   );

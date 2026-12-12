@@ -92,6 +92,16 @@ export async function getDashboard() {
     if (t._id.s === "pending" || t._id.s === "failed") cur.pending += t.n;
     teamStat.set(k, cur);
   }
+  // A team counts as confirmed once every member's entry is confirmed (for paid events, once the team has paid).
+  const teamsConfirmed = new Map(
+    (
+      await Registration.aggregate<{ _id: Id; n: number }>([
+        { $match: { teamId: { $ne: null } } },
+        { $group: { _id: "$teamId", e: { $first: "$eventId" }, all: { $min: { $cond: ["$verified", 1, 0] } } } },
+        { $group: { _id: "$e", n: { $sum: "$all" } } },
+      ])
+    ).map((r) => [String(r._id), r.n]),
+  );
 
   // Money: a solo entry pays the fee once verified; a team pays once, when its payment is completed.
   let collected = 0;
@@ -120,6 +130,9 @@ export async function getDashboard() {
       verified: s?.verified ?? 0,
       checkedIn: s?.checkedIn ?? 0,
       entries: e.isTeamEvent ? (t?.total ?? 0) : (s?.solo ?? 0),
+      /** What the event's bar counts: teams for a team event (one team, one entry), people otherwise. */
+      units: e.isTeamEvent ? teamsN : (s?.total ?? 0),
+      unitsConfirmed: e.isTeamEvent ? (teamsConfirmed.get(String(e._id)) ?? 0) : (s?.verified ?? 0),
       isPaidEvent: e.isPaidEvent,
       teams: teamsN,
       collected: paidUnits * fee,

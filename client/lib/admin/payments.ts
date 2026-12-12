@@ -33,9 +33,9 @@ export interface PaymentRow {
   createdAt: string;
 }
 
-export async function listPayments(f: { eventId?: string; status?: string; q?: string }) {
+export async function listPayments(f: { eventId?: string; status?: string; q?: string; /** Event POC: only these events. */ scope?: string[] | null }) {
   await connect();
-  const paidEvents = await Event.find({ isPaidEvent: true }).select("eventName kind fees isTeamEvent").lean<{ _id: Id; eventName: string; kind?: string; fees?: number; isTeamEvent: boolean }[]>();
+  const paidEvents = await Event.find({ isPaidEvent: true, ...(f.scope ? { _id: { $in: f.scope.filter(isId) } } : {}) }).select("eventName kind fees isTeamEvent").lean<{ _id: Id; eventName: string; kind?: string; fees?: number; isTeamEvent: boolean }[]>();
   const eventById = new Map(paidEvents.map((e) => [String(e._id), e]));
   const soloEventIds = paidEvents.filter((e) => !e.isTeamEvent && (!isId(f.eventId) || String(e._id) === f.eventId)).map((e) => e._id);
 
@@ -53,7 +53,7 @@ export async function listPayments(f: { eventId?: string; status?: string; q?: s
       .sort({ createdAt: -1 })
       .limit(5000)
       .lean<{ _id: Id; eventId: Id; participant: { fullName?: string; username: string; email: string; phoneNumber?: string } | null; verified: boolean; registrationCode?: string; createdAt: Date }[]>(),
-    listTeams({ eventId: f.eventId, q }),
+    listTeams({ eventId: f.eventId, q, scope: f.scope }),
   ]);
 
   let rows: PaymentRow[] = [

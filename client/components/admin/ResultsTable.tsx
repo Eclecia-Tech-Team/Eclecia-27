@@ -6,12 +6,14 @@ import type { listResults } from "@/lib/admin/queries";
 import { ago } from "@/lib/admin/format";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Badge, Empty, useQueryState } from "./ui";
+import { useAdminHref } from "./base";
 
 type Row = Awaited<ReturnType<typeof listResults>>[number];
 const STATE: Record<string, string> = { published: "Published", draft: "Draft", none: "Not started" };
 const stateOf = (e: Row) => (e.state === "published" || e.state === "draft" ? e.state : "none");
 
 export function ResultsTable({ events }: { events: Row[] }) {
+  const ah = useAdminHref();
   const { get } = useQueryState();
   const q = get("q").toLowerCase();
   const worlds = Array.from(new Set(events.map((e) => e.category))).sort();
@@ -62,7 +64,7 @@ export function ResultsTable({ events }: { events: Row[] }) {
               {grouped(rows, (e) => (
                 <tr key={e.id}>
                   <td>
-                    <Link href={`/admin/results/${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
+                    <Link href={`${ah()}/results/${e.id}`} className="font-medium text-parchment hover:text-[#ffd875]">
                       {e.name}
                     </Link>
                     <div className="text-[12px] text-parchment/45">

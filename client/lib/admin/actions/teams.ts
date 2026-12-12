@@ -6,6 +6,7 @@ import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
 import { guard, guardAny } from "@/lib/admin/session";
+import { eventScope, inScope } from "@/lib/admin/access";
 import { audit } from "@/lib/admin/audit";
 import { getPersonDetail, getTeamDetail, type PersonDetail, type TeamDetail } from "@/lib/admin/teams";
 import { referralCodesOf, syncReferralCounts } from "@/lib/referrals";
@@ -18,14 +19,24 @@ export async function loadTeam(id: string): Promise<ActionResult<{ team: TeamDet
   const g = await guardAny(["registrations", "payments", "checkin"]);
   if (!g.ok) return g;
   const team = await getTeamDetail(id);
-  return team ? { ok: true, team } : { ok: false, error: "Team not found." };
+  // Event POCs open only teams in their own events.
+  if (!team || !inScope(g.admin, team.eventId)) return { ok: false, error: "Team not found." };
+  return { ok: true, team };
 }
 
 export async function loadPerson(id: string): Promise<ActionResult<{ person: PersonDetail }>> {
   const g = await guardAny(["participants", "registrations", "ambassadors"]);
   if (!g.ok) return g;
   const person = await getPersonDetail(id);
-  return person ? { ok: true, person } : { ok: false, error: "Person not found." };
+  if (!person) return { ok: false, error: "Person not found." };
+  const scope = eventScope(g.admin);
+  if (scope) {
+    // Event POCs see someone only through an entry in one of their events, and only those entries.
+    const registrations = person.registrations.filter((r) => scope.includes(r.eventId));
+    if (!registrations.length) return { ok: false, error: "Person not found." };
+    return { ok: true, person: { ...person, registrations, ambassador: null } };
+  }
+  return { ok: true, person };
 }
 
 export async function renameTeam(teamId: string, name: string): Promise<ActionResult> {

@@ -42,11 +42,16 @@ type TeamDoc = {
 };
 
 /** Teams, newest first. Filter by event, completeness or payment; search name, code or leader. */
-export async function listTeams(f: { eventId?: string; state?: string; q?: string; ids?: string[] }): Promise<TeamRow[]> {
+export async function listTeams(f: { eventId?: string; state?: string; q?: string; ids?: string[]; /** Event POC: only these events. */ scope?: string[] | null }): Promise<TeamRow[]> {
   await connect();
   const query: Record<string, unknown> = {};
   if (f.ids) query._id = { $in: f.ids.filter(isId).map((i) => new mongoose.Types.ObjectId(i)) };
   if (isId(f.eventId)) query.eventId = new mongoose.Types.ObjectId(f.eventId);
+  if (f.scope) {
+    const scope = f.scope.filter(isId);
+    if (!isId(f.eventId)) query.eventId = { $in: scope.map((i) => new mongoose.Types.ObjectId(i)) };
+    else if (!scope.includes(f.eventId)) query.eventId = { $in: [] };
+  }
   if (f.state === "pending" || f.state === "completed" || f.state === "failed") query.paymentStatus = f.state;
   const q = f.q?.trim();
   if (q) {
@@ -118,46 +123,61 @@ export interface TeamDetail extends TeamRow {
   }[];
 }
 
+export type TeamMember = TeamDetail["members"][number];
+
+/** Every member of these teams, leader first, in one query. */
+export async function membersOf(rows: TeamRow[]): Promise<Map<string, TeamMember[]>> {
+  const out = new Map<string, TeamMember[]>(rows.map((t) => [t.id, []]));
+  if (!rows.length) return out;
+  await connect();
+  const ids = rows.map((t) => new mongoose.Types.ObjectId(t.id));
+  const [regs, leaders] = await Promise.all([
+    Registration.find({ teamId: { $in: ids } })
+      .populate("participant", "fullName username email phoneNumber college avatar")
+      .sort({ createdAt: 1 })
+      .lean<
+        {
+          _id: Id;
+          teamId: Id;
+          participant: { _id: Id; fullName?: string; username: string; email: string; phoneNumber?: string; college?: string; avatar?: number } | null;
+          verified: boolean;
+          checkedIn: boolean;
+          registrationCode?: string;
+          referredByCode?: string;
+        }[]
+      >(),
+    Team.find({ _id: { $in: ids } }).select("teamLeader").lean<{ _id: Id; teamLeader: Id }[]>(),
+  ]);
+  const leaderOf = new Map(leaders.map((t) => [String(t._id), String(t.teamLeader)]));
+  for (const r of regs) {
+    if (!r.participant) continue;
+    const p = r.participant;
+    out.get(String(r.teamId))?.push({
+      regId: String(r._id),
+      userId: String(p._id),
+      name: p.fullName || p.username,
+      username: p.username,
+      email: p.email,
+      phone: p.phoneNumber ?? "",
+      college: p.college ?? "",
+      avatar: p.avatar ?? null,
+      isLeader: leaderOf.get(String(r.teamId)) === String(p._id),
+      verified: r.verified,
+      checkedIn: r.checkedIn,
+      regCode: r.registrationCode ?? "",
+      referredBy: r.referredByCode ?? "",
+    });
+  }
+  for (const list of out.values()) list.sort((a, b) => Number(b.isLeader) - Number(a.isLeader));
+  return out;
+}
+
 export async function getTeamDetail(id: string): Promise<TeamDetail | null> {
   if (!isId(id)) return null;
   await connect();
   const [row] = await listTeams({ ids: [id] });
   if (!row) return null;
-  const regs = await Registration.find({ teamId: id })
-    .populate("participant", "fullName username email phoneNumber college avatar")
-    .sort({ createdAt: 1 })
-    .lean<
-      {
-        _id: Id;
-        participant: { _id: Id; fullName?: string; username: string; email: string; phoneNumber?: string; college?: string; avatar?: number } | null;
-        verified: boolean;
-        checkedIn: boolean;
-        registrationCode?: string;
-        referredByCode?: string;
-      }[]
-    >();
-  const team = await Team.findById(id).select("teamLeader").lean<{ teamLeader: Id }>();
-  return {
-    ...row,
-    members: regs
-      .filter((r) => r.participant)
-      .map((r) => ({
-        regId: String(r._id),
-        userId: String(r.participant!._id),
-        name: r.participant!.fullName || r.participant!.username,
-        username: r.participant!.username,
-        email: r.participant!.email,
-        phone: r.participant!.phoneNumber ?? "",
-        college: r.participant!.college ?? "",
-        avatar: r.participant!.avatar ?? null,
-        isLeader: String(team?.teamLeader) === String(r.participant!._id),
-        verified: r.verified,
-        checkedIn: r.checkedIn,
-        regCode: r.registrationCode ?? "",
-        referredBy: r.referredByCode ?? "",
-      }))
-      .sort((a, b) => Number(b.isLeader) - Number(a.isLeader)),
-  };
+  return { ...row, members: (await membersOf([row])).get(row.id) ?? [] };
 }
 
 /* ---------- One person, everything about them ---------- */

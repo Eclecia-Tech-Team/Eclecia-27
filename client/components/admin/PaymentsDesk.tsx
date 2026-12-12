@@ -38,9 +38,6 @@ export function PaymentsDesk({ data, writable }: { data: Data; writable: boolean
           <Reading label="Still due" value={rupees(data.totals.outstanding)} note={`${num(data.totals.pending)} pending`} />
           <Reading label="Collection rate" value={pct(data.totals.collected, data.totals.collected + data.totals.outstanding)} note="of money expected" />
           <Reading label="Marked failed" value={num(data.totals.failed)} note="by staff" />
-          <Reading label="Solo entries" value={num(data.rows.filter((r) => r.kind === "solo").length)} note="in this list" />
-          <Reading label="Teams" value={num(data.rows.filter((r) => r.kind === "team").length)} note="pay once per team" />
-          <Reading label="Teams too small" value={num(data.rows.filter((r) => r.kind === "team" && r.members < r.min).length)} note="cannot be marked paid" />
           <div className="flex flex-col justify-between gap-2">
             <p className="text-[11.5px] leading-snug text-parchment/58">Paste the registration IDs the payment provider reports as paid.</p>
             {writable && (

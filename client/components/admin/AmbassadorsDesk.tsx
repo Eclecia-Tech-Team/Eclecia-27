@@ -9,6 +9,8 @@ import { loadReferrals, recountReferrals, removeAmbassador, setAmbassadorStatus,
 import { Board, Cell, RankList, Reading, Readings, Split, tally } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { Badge, Button, CheckAll, ConfirmButton, Copy, Drawer, Empty, Field, Segmented, SortTh, Stat, fmtDate, fmtDay, num, pct, toast, useAction, useQueryState, useSelection, useSort } from "./ui";
+import { useAdminHref } from "./base";
+import { Select } from "./Select";
 
 type Row = AmbassadorRow & { rank: number };
 type Totals = { all: number; active: number; pending: number; suspended: number; referrals: number; confirmed: number; colleges: number };
@@ -16,6 +18,7 @@ const TONE = { active: "ok", pending: "warn", suspended: "bad" } as const;
 const LABEL = { active: "Active", pending: "Awaiting approval", suspended: "Suspended" } as const;
 
 export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writable, canMail, canSeeRegs }: { rows: Row[]; totals: Totals; programOpen: boolean; autoApprove: boolean; writable: boolean; canMail: boolean; canSeeRegs: boolean }) {
+  const ah = useAdminHref();
   const router = useRouter();
   const { get, pending: filtering } = useQueryState();
   const { run, pending } = useAction();
@@ -32,26 +35,20 @@ export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writab
         <Readings>
           <Reading label="Ambassadors" value={num(totals.all)} note={`${num(totals.colleges)} colleges`} tone="gold" />
           <Reading label="Active" value={num(totals.active)} note={pct(totals.active, totals.all)} />
-          <Reading label="Awaiting approval" value={num(totals.pending)} note={autoApprove ? "new ones go live at once" : "need an admin"} tone={totals.pending ? "gold" : undefined} />
-          <Reading label="Suspended" value={num(totals.suspended)} note="codes switched off" />
           <Reading label="Confirmed referrals" value={num(totals.confirmed)} note={`${num(totals.referrals)} including unpaid`} />
           <Reading label="People brought in" value={num(rows.reduce((n, a) => n + a.people, 0))} note="in this list" />
-          <Reading label="With no referrals" value={num(rows.filter((a) => !a.referrals).length)} note="in this list" />
           <div className="flex flex-col gap-1.5">
             <Badge tone={programOpen ? "ok" : "bad"}>{programOpen ? "Taking new ambassadors" : "Closed to new ones"}</Badge>
             <Badge tone="mute">{autoApprove ? "Approved automatically" : "Approved by hand"}</Badge>
-            <Link href="/admin/settings" className="adm-link text-[12px]">
+            <Link href={ah("/settings")} className="adm-link text-[12px]">
               Change in settings →
             </Link>
           </div>
         </Readings>
-        <Cell span={4} title="Status" meta={`${num(rows.length)} in this list`}>
-          <Split parts={(["active", "pending", "suspended"] as const).map((k) => ({ name: LABEL[k], n: rows.filter((a) => a.status === k).length }))} />
-        </Cell>
-        <Cell span={4} title="Top ambassadors" meta="confirmed referrals">
+        <Cell span={6} title="Top ambassadors" meta="confirmed referrals">
           <RankList rows={rows} by={(a) => `${a.name} · ${a.college}`} weight={(a) => a.confirmed} limit={5} empty="No confirmed referrals yet." />
         </Cell>
-        <Cell span={4} title="Colleges" meta="by referrals">
+        <Cell span={6} title="Colleges" meta="by referrals">
           {rows.some((a) => a.referrals) ? <RankList rows={rows} by={(a) => a.college} weight={(a) => a.referrals} limit={5} /> : <Split parts={tally(rows, (a) => a.college).slice(0, 6)} />}
         </Cell>
       </Board>
@@ -151,7 +148,7 @@ export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writab
             Suspend
           </Button>
           {canMail && (
-            <Button size="sm" onClick={() => router.push(`/admin/mail?to=${sel.selected.map((id) => `amb:${id}`).join(",")}`)}>
+            <Button size="sm" onClick={() => router.push(`${ah()}/mail?to=${sel.selected.map((id) => `amb:${id}`).join(",")}`)}>
               Email them
             </Button>
           )}
@@ -167,6 +164,7 @@ export function AmbassadorsDesk({ rows, totals, programOpen, autoApprove, writab
 }
 
 function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Row | null; onClose: () => void; writable: boolean; canMail: boolean; canSeeRegs: boolean }) {
+  const ah = useAdminHref();
   const { run, pending } = useAction();
   const [refs, setRefs] = useState<{ for: string; list: AmbassadorReferral[] } | null>(null);
   const [form, setForm] = useState<null | { name: string; college: string; year: number; note: string }>(null);
@@ -195,12 +193,12 @@ function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Ro
         a && (
           <>
             {canMail && (
-              <Link href={`/admin/mail?to=amb:${a.id}`} className="adm-btn">
+              <Link href={`${ah()}/mail?to=amb:${a.id}`} className="adm-btn">
                 Email
               </Link>
             )}
             {a.userId && (
-              <Link href={`/admin/participants?person=${a.userId}`} className="adm-btn">
+              <Link href={`${ah()}/participants?person=${a.userId}`} className="adm-btn">
                 Open profile
               </Link>
             )}
@@ -260,11 +258,7 @@ function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Ro
                 <input className="adm-input" value={form.college} maxLength={120} onChange={(e) => setForm({ ...form, college: e.target.value })} />
               </Field>
               <Field label="Graduation year">
-                <select className="adm-input" value={form.year} onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}>
-                  {GRAD_YEARS.map((y) => (
-                    <option key={y}>{y}</option>
-                  ))}
-                </select>
+                <Select value={String(form.year)} onChange={(v) => setForm({ ...form, year: Number(v) })} options={GRAD_YEARS.map((y) => ({ value: String(y), label: String(y) }))} ariaLabel="Graduation year" />
               </Field>
               <Field label="Private note" hint="Only organisers see this: rewards promised, why suspended, and so on.">
                 <textarea className="adm-input" rows={3} maxLength={500} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
@@ -311,7 +305,7 @@ function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Ro
             <div className="mb-3 flex items-center justify-between">
               <h3 className="adm-label">Who they brought in</h3>
               {canSeeRegs && a.referrals > 0 && (
-                <Link href={`/admin/registrations?ref=${a.code}`} className="adm-link text-[12.5px]">
+                <Link href={`${ah()}/registrations?ref=${a.code}`} className="adm-link text-[12.5px]">
                   Open in registrations →
                 </Link>
               )}
