@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "@/styles/globals.css";
@@ -38,6 +38,10 @@ const taiganja = localFont({
   variable: "--font-taiganja",
   display: "swap",
 });
+
+// The phone bars (status bar, navigation bar) of the installed app take
+// this colour; black so they melt into the page instead of a gold band.
+export const viewport: Viewport = { themeColor: "#000000" };
 
 export const metadata: Metadata = {
   metadataBase: process.env.NEXT_PUBLIC_SITE_URL
