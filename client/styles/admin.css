@@ -1298,3 +1298,43 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 .adm-roster-item { transition: background 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { .adm-reveal { transition: none; } }
 
+
+/* ------------------------------------------------- Phones: tables ---- */
+/* Tables already slide sideways on a phone, so nothing in a row should
+   break onto a second line: codes, IDs, dates, names and the small line
+   under them each stay on one. The open crew of a team is the exception:
+   it is laid out for the screen instead (below). */
+@media (max-width: 767px) {
+  .adm-table td, .adm-table td * { white-space: nowrap; }
+  .adm-table td { padding: 10px 12px; }
+  .adm-table th { padding: 10px 12px 9px; }
+
+  /* A team's crew sits still at screen width while the table beside it
+     slides, and each member reads as a short stack, not a wide strip. */
+  .adm-table .adm-crew-row > td { padding: 0 0 16px 0 !important; }
+  .adm-table .adm-crew-row * { white-space: normal; }
+  .adm-crew { position: sticky; left: 0; width: calc(100vw - 32px); box-sizing: border-box; padding: 2px 6px 2px 14px; }
+  .adm-crew-head { gap: 6px 8px; font-size: 9.5px; letter-spacing: 0.12em; }
+  .adm-crew-list > li {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-areas: "mark who who" ". contact contact" ". id id" ". state in";
+    align-items: center; gap: 6px 12px; padding: 12px 0;
+  }
+  .adm-crew-mark { grid-area: mark; align-self: start; }
+  .adm-crew-who { grid-area: who; }
+  .adm-crew-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+  .adm-crew-contact { grid-area: contact; flex-direction: row; flex-wrap: wrap; gap: 2px 14px; }
+  .adm-crew-contact a { white-space: nowrap !important; max-width: 100%; }
+  .adm-crew-id { grid-area: id; }
+  .adm-crew-id .adm-code { white-space: nowrap !important; }
+  .adm-crew-state { grid-area: state; }
+  .adm-crew-state span, .adm-crew-in span { white-space: nowrap !important; }
+  .adm-crew-in { grid-area: in; }
+}
+
+/* Phones: figures in a drawer share one label row, so a label that needs
+   two lines ("All referrals") no longer pushes its number out of line. */
+@media (max-width: 767px) {
+  .adm-drawer .grid > .adm-reading { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 10px; }
+  .adm-drawer .grid > .adm-reading > span { align-self: end; }
+}

@@ -280,7 +280,7 @@ function AmbassadorDrawer({ a, onClose, writable, canMail, canSeeRegs }: { a: Ro
                   {a.college} · class of {a.year}
                 </dd>
               </div>
-              <div className="min-w-0">
+              <div className="col-span-2 min-w-0 sm:col-span-1">
                 <dt className="adm-label">Email</dt>
                 <dd className="mt-1.5">{a.email ? <Copy text={a.email} /> : "—"}</dd>
               </div>

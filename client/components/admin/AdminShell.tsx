@@ -9,7 +9,7 @@ import { adminLogout } from "@/lib/admin/actions/auth";
 import type { Pulse } from "@/lib/admin/pulse";
 import { CommandPalette } from "./CommandPalette";
 import { StatusBar } from "./StatusBar";
-import { Toaster } from "./ui";
+import { Toaster, useScrollLock } from "./ui";
 import { useAdminHref, useAdminRoute } from "./base";
 import { NAV_GROUPS, allowed } from "./nav";
 import { ASSETS } from "@/constants/assets";
@@ -43,6 +43,7 @@ export function AdminShell({ admin, counts, pulse, stats, children }: { admin: A
   const [meOpen, setMeOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [install, setInstall] = useState<InstallEvent | null>(null);
+  useScrollLock(moreOpen || paletteOpen);
   const meRef = useRef<HTMLDivElement>(null);
 
   const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => allowed(admin, n.gate)) })).filter((g) => g.items.length);
