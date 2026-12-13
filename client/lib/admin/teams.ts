@@ -66,14 +66,17 @@ export async function listTeams(f: { eventId?: string; state?: string; q?: strin
     .limit(1000)
     .lean<TeamDoc[]>();
 
-  const stats = await Registration.aggregate<{ _id: Id; verified: number; checkedIn: number }>([
-    { $match: { teamId: { $in: teams.map((t) => t._id) } } },
-    { $group: { _id: "$teamId", verified: { $sum: { $cond: ["$verified", 1, 0] } }, checkedIn: { $sum: { $cond: ["$checkedIn", 1, 0] } } } },
+  // Both read the same teams, so they go together.
+  const [stats, leaderRegs] = await Promise.all([
+    Registration.aggregate<{ _id: Id; verified: number; checkedIn: number }>([
+      { $match: { teamId: { $in: teams.map((t) => t._id) } } },
+      { $group: { _id: "$teamId", verified: { $sum: { $cond: ["$verified", 1, 0] } }, checkedIn: { $sum: { $cond: ["$checkedIn", 1, 0] } } } },
+    ]),
+    Registration.find({ teamId: { $in: teams.map((t) => t._id) }, participant: { $in: teams.map((t) => t.teamLeader?._id).filter(Boolean) } })
+      .select("teamId participant registrationCode")
+      .lean<{ teamId: Id; participant: Id; registrationCode?: string }[]>(),
   ]);
   const stat = new Map(stats.map((s) => [String(s._id), s]));
-  const leaderRegs = await Registration.find({ teamId: { $in: teams.map((t) => t._id) }, participant: { $in: teams.map((t) => t.teamLeader?._id).filter(Boolean) } })
-    .select("teamId participant registrationCode")
-    .lean<{ teamId: Id; participant: Id; registrationCode?: string }[]>();
   const payCode = new Map(leaderRegs.map((r) => [`${r.teamId}:${r.participant}`, r.registrationCode ?? ""]));
 
   const rows = teams.map((t) => {

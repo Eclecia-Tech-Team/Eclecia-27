@@ -39,6 +39,9 @@ const teamSchema = new Schema(
   { timestamps: true }
 );
 
+// An event's teams (admin lists, the team cap, overview counts).
+teamSchema.index({ eventId: 1 });
+
 const Team = models.Team || model<ITeamDocument>("Team", teamSchema);
 
 export default Team;

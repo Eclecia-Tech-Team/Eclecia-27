@@ -1,8 +1,8 @@
 import { one, requireArea } from "@/lib/admin/page-guard";
 import { can, canExport, eventScope } from "@/lib/admin/access";
-import { eventOptions, listEntries } from "@/lib/admin/queries";
+import { eventOptions, listEntries, type EntriesData } from "@/lib/admin/queries";
 import { PageHeader } from "@/components/admin/ui";
-import { RegistrationsDesk } from "@/components/admin/RegistrationsDesk";
+import { ExportLinks, RegistrationsDesk } from "@/components/admin/RegistrationsDesk";
 import { adminPath } from "@/lib/admin/path";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +21,16 @@ export default async function AdminRegistrationsPage({ searchParams }: { searchP
   // Only the tabs that can hold anything: an Event POC with only team events never sees an empty Solo tab.
   const tabs = scope ? (["solo", "team"] as const).filter((k) => mine.some((e) => e.isTeamEvent === (k === "team"))) : (["solo", "team"] as const);
   const kind: "solo" | "team" = tabs.length === 1 ? tabs[0] : sp.kind === "team" ? "team" : "solo";
-  const events = mine.filter((e) => e.isTeamEvent === (kind === "team"));
-  const data = await listEntries({ eventId: sp.event, scope, kind, status: sp.status, q: sp.q, ref: sp.ref, page: Number(sp.page) || 1 });
-  // The download is one line per person (phone numbers and all), filtered the same way.
-  const exportQs = new URLSearchParams(Object.entries({ event: sp.event, status: sp.status, kind, q: sp.q, ref: sp.ref }).filter(([, v]) => v) as [string, string][]).toString();
+  // Both tabs load together, so switching between them needs no trip to the server.
+  // The tab you're on gets your filters; the other loads as switching would leave it
+  // (search and ambassador kept, event, status and page cleared).
+  const other = tabs.find((k) => k !== kind);
+  const [current, second] = await Promise.all([
+    listEntries({ eventId: sp.event, scope, kind, status: sp.status, q: sp.q, ref: sp.ref, page: Number(sp.page) || 1 }),
+    other ? listEntries({ scope, kind: other, q: sp.q, ref: sp.ref }) : Promise.resolve(null),
+  ]);
+  const data = { [kind]: current, ...(other && second ? { [other]: second } : {}) } as Partial<Record<"solo" | "team", EntriesData>>;
+  const events = { solo: mine.filter((e) => !e.isTeamEvent), team: mine.filter((e) => e.isTeamEvent) };
 
   return (
     <>
@@ -32,22 +38,12 @@ export default async function AdminRegistrationsPage({ searchParams }: { searchP
         eyebrow="People"
         title="Registrations"
         sub={scope ? "Everyone registered for your events: solo entries, and teams with their members." : "Solo entries, and teams with their members. Open anyone to confirm, check in, fix or cancel."}
-        actions={
-          canExport(admin, "registrations") && (
-          <>
-            <a className="adm-btn" href={`${adminPath()}/export/registrations?format=xlsx${exportQs ? `&${exportQs}` : ""}`}>
-              Excel
-            </a>
-            <a className="adm-btn" href={`${adminPath()}/export/registrations?format=csv${exportQs ? `&${exportQs}` : ""}`}>
-              CSV
-            </a>
-          </>
-          )
-        }
+        actions={canExport(admin, "registrations") && <ExportLinks base={`${adminPath()}/export/registrations`} fallbackKind={kind} />}
       />
       <RegistrationsDesk
         data={data}
         tab={kind}
+        filtered={Boolean(sp.event || sp.status || (Number(sp.page) || 1) > 1 || one(raw.group))}
         tabs={[...tabs]}
         events={events}
         initialPerson={one(raw.person)}
