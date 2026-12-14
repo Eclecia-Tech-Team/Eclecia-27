@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { HOST_COLLEGE_MESSAGE, isHostCollege } from "@/lib/host-college";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { TransitionLink } from "@/components/common/TransitionLink";
@@ -105,6 +106,10 @@ export function CamPanel() {
     }
     if (!college.trim()) {
       setError("College / Institute name is required.");
+      return;
+    }
+    if (isHostCollege(college)) {
+      setError(HOST_COLLEGE_MESSAGE);
       return;
     }
 
@@ -458,9 +463,16 @@ export function CamPanel() {
                   required
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
-                  placeholder="e.g. Heritage Institute of Technology"
+                  placeholder="e.g. Jadavpur University"
                   className="auth-input"
+                  aria-invalid={isHostCollege(college) || undefined}
+                  aria-describedby={isHostCollege(college) ? "cam-host-note" : undefined}
                 />
+                {isHostCollege(college) && (
+                  <p id="cam-host-note" role="alert" className="cam-host-note">
+                    {HOST_COLLEGE_MESSAGE}
+                  </p>
+                )}
               </div>
 
               {/* Graduation Year */}
@@ -505,7 +517,7 @@ export function CamPanel() {
                 <div className="flex justify-center">
                   <GoldActionButton
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || isHostCollege(college)}
                     variant="solid"
                     size="md"
                     className="w-full max-w-xs"

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { HOST_COLLEGE_MESSAGE, isHostCollege } from "@/lib/host-college";
 import { getSettings } from "@/lib/settings";
 import { auth } from "@/auth";
 import connect from "@/lib/mongoose";
@@ -151,6 +152,10 @@ export async function POST(req: Request) {
         },
         { status: 400 },
       );
+    }
+
+    if (isHostCollege(resolvedCollege)) {
+      return NextResponse.json({ error: HOST_COLLEGE_MESSAGE, code: "HOST_COLLEGE" }, { status: 403 });
     }
 
     // Update user profile fields if they weren't saved yet

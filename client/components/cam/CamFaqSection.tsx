@@ -1,23 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface FAQItem {
+  /** Lets other parts of the page open a question (the eligibility note's "Why?"). */
+  id?: string;
   question: string;
   answer: string;
 }
 
+const OPEN_EVENT = "eclecia:open-cam-faq";
+
+/** Scrolls to a question and opens it. */
+export function openCamFaq(id: string) {
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }));
+}
+
 const FAQS: FAQItem[] = [
+  {
+    question: "What is the Campus Ambassador Programme?",
+    answer:
+      "It connects Eclecia 2027 with colleges across the country. A Campus Ambassador is the official point of contact between their college and the Eclecia Organising Committee: they promote Eclecia, share event updates, encourage students to take part and coordinate with the organisers.",
+  },
   {
     question: "Who can become a Campus Ambassador?",
     answer:
-      "Any undergraduate or postgraduate student from any college or university can apply! If you have an active social media presence, strong networking skills, and the enthusiasm to represent Eclecia'27 on your campus, you're a great fit; no prior experience required.",
+      "Any undergraduate or postgraduate student of a college or university other than Heritage Institute of Technology, Kolkata (HITK). If you have an active social media presence, good networking skills and the enthusiasm to represent Eclecia'27 on your campus, you're a great fit; no prior experience required.",
   },
-  // {
-  //   question: "What will be my responsibilities?",
-  //   answer:
-  //     "Your primary goal is to maximize event registrations from your college. You will act as the official bridge between Eclecia'27 and your campus by sharing event updates, promoting competitions, and guiding fellow students through the registration process.",
-  // },
+  {
+    id: "hitk",
+    question: "Why aren't HITK students eligible?",
+    answer:
+      "Eclecia is the annual fest of Heritage Institute of Technology, so HITK already has its own organising committees, coordinators and internal communication network. The Campus Ambassador Programme exists to take Eclecia beyond its host institute and build an inter-college network, so it is open only to students of other colleges.",
+  },
   {
     question: "What will be my responsibilities?",
     answer:
@@ -41,6 +56,18 @@ export function CamFaqSection() {
   const toggle = (idx: number) => {
     setOpenIndex((curr) => (curr === idx ? null : idx));
   };
+
+  // "Why?" in the eligibility note: open that question and bring it into view.
+  useEffect(() => {
+    const open = (e: Event) => {
+      const idx = FAQS.findIndex((f) => f.id === (e as CustomEvent<string>).detail);
+      if (idx < 0) return;
+      setOpenIndex(idx);
+      requestAnimationFrame(() => document.getElementById(`cam-faq-${FAQS[idx].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    };
+    window.addEventListener(OPEN_EVENT, open);
+    return () => window.removeEventListener(OPEN_EVENT, open);
+  }, []);
 
   return (
     <section className="w-full max-w-110 md:max-w-240 mt-16 mb-12 px-4 sm:px-6">
@@ -134,7 +161,8 @@ export function CamFaqSection() {
           return (
             <div
               key={idx}
-              className="group py-1"
+              id={faq.id ? `cam-faq-${faq.id}` : undefined}
+              className="group py-1 scroll-mt-28"
               data-open={isOpen ? "true" : "false"}
             >
               <button
