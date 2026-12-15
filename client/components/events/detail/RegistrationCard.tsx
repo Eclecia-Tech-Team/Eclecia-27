@@ -61,11 +61,12 @@ export function RegistrationCard({ event, viewer, ended = false }: Props) {
   }, [searchParams]);
 
   /** Calls a registration route; routes the visitor to sign-in / profile when the API says so. */
-  const call = async (url: string, method: "POST" | "PATCH", body?: object) => {
+  const call = async (url: string, method: "POST" | "PATCH", body?: object, sendRef = true) => {
     setBusy(true);
     setMessage(null);
     try {
-      const payload = body ? { ...body, ...(refCode ? { refCode } : {}) } : (refCode ? { refCode } : undefined);
+      const ref = sendRef && refCode ? { refCode } : {};
+      const payload = body ? { ...body, ...ref } : sendRef && refCode ? ref : undefined;
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -168,7 +169,8 @@ export function RegistrationCard({ event, viewer, ended = false }: Props) {
         busy={busy}
         referral={referral}
         onCreate={(teamName) => call(`/api/registration/team/create/${event.slug}`, "POST", { teamName })}
-        onJoin={(teamCode) => call(`/api/registration/team/join/${event.slug}`, "POST", { teamCode })}
+        // Joiners inherit the leader's referral; no code is sent.
+        onJoin={(teamCode) => call(`/api/registration/team/join/${event.slug}`, "POST", { teamCode }, false)}
       />
     );
   } else {
@@ -560,7 +562,8 @@ function TeamForms({
             />
           </label>
         )}
-        {referral}
+        {/* A team is one referral, credited through its leader: only the creator enters a code. */}
+        {tab === "create" && referral}
         <div className="mt-1 flex justify-center">
           <GoldActionButton
             type="submit"

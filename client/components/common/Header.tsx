@@ -18,6 +18,55 @@ const PROFILE_ITEMS = [
   { href: "/profile?tab=teams", label: "My teams" },
 ];
 
+/** sessionStorage key for "is this user a campus ambassador", so the header asks once per tab. */
+export const camFlagKey = (userId: string) => `eclecia_cam:${userId}`;
+/** Fired by the /cam form when the visitor becomes an ambassador. */
+export const CAM_JOINED_EVENT = "eclecia:cam-joined";
+
+/** Whether the signed-in user is a campus ambassador (adds "My referrals" to the account menu). */
+function useIsAmbassador(userId?: string) {
+  const [state, setState] = useState<{ id?: string; yes: boolean }>({ yes: false });
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const key = camFlagKey(userId);
+    const cached = (() => {
+      try {
+        return sessionStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    })();
+    if (cached !== null) {
+      // Cached answer from earlier in this tab; no request.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState({ id: userId, yes: cached === "1" });
+      return;
+    }
+    fetch("/api/cam", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { isAmbassador?: boolean } | null) => {
+        if (cancelled || !d) return;
+        const yes = Boolean(d.isAmbassador);
+        try {
+          sessionStorage.setItem(key, yes ? "1" : "0");
+        } catch {}
+        setState({ id: userId, yes });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  useEffect(() => {
+    if (!userId) return;
+    const joined = () => setState({ id: userId, yes: true });
+    window.addEventListener(CAM_JOINED_EVENT, joined);
+    return () => window.removeEventListener(CAM_JOINED_EVENT, joined);
+  }, [userId]);
+  return Boolean(userId) && state.id === userId && state.yes;
+}
+
 export type SiteHeaderProps = {
   /** 0..1; landing fades it in with scroll. */
   opacity?: number;
@@ -34,6 +83,8 @@ export function SiteHeader({ opacity = 1 }: SiteHeaderProps) {
 
   const hidden = opacity < 0.01;
   const user = session?.user;
+  const isAmbassador = useIsAmbassador(user?.id);
+  const profileItems = isAmbassador ? [...PROFILE_ITEMS, { href: "/profile?tab=referrals", label: "My referrals" }] : PROFILE_ITEMS;
 
   // Close desktop dropdown on outside click or Escape
   useEffect(() => {
@@ -218,7 +269,7 @@ export function SiteHeader({ opacity = 1 }: SiteHeaderProps) {
                   <div className="mx-5 h-px bg-gold/15" />
 
                   <div className="py-2">
-                    {PROFILE_ITEMS.map((item) => (
+                    {profileItems.map((item) => (
                       <TransitionLink
                         key={item.href}
                         href={item.href}
