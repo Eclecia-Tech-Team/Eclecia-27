@@ -13,6 +13,7 @@ import { Meteors } from "@/components/common/Meteors";
 import { PassQr } from "@/components/profile/PassQr";
 import EventsTab from "@/components/profile/EventsTab";
 import TeamsTab from "@/components/profile/TeamsTab";
+import ReferralsTab from "@/components/profile/ReferralsTab";
 import { ASSETS } from "@/constants/assets";
 import { getAvatarSrc } from "@/constants/avatars";
 import { depth } from "@/lib/depth";
@@ -34,12 +35,14 @@ const FIELDS: { key: FieldKey; label: string; placeholder: string; inputMode?: "
   { key: "username", label: "Username", placeholder: "3–30 letters, numbers, _ or -" },
 ];
 
-const TABS = [
+const BASE_TABS = [
   { id: "details", label: "Details" },
   { id: "events", label: "Events" },
   { id: "teams", label: "Teams" },
 ] as const;
-type Tab = (typeof TABS)[number]["id"];
+// Campus ambassadors get a fourth tab with everyone who registered with their code.
+const AMBASSADOR_TABS = [...BASE_TABS, { id: "referrals", label: "Referrals" }] as const;
+type Tab = (typeof AMBASSADOR_TABS)[number]["id"];
 
 function greeting() {
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()));
@@ -54,6 +57,7 @@ export default function ProfileClient({
   initialEmail,
   returnTo,
   initialTab = "details",
+  isAmbassador = false,
 }: {
   initialUsername: string;
   initialAvatar: number | null;
@@ -61,8 +65,11 @@ export default function ProfileClient({
   /** Event page that sent the visitor here to finish their profile. */
   returnTo?: string;
   /** Opened from the header menu ("My events" / "My teams"). */
-  initialTab?: "details" | "events" | "teams";
+  initialTab?: Tab;
+  /** Shows the Referrals tab. */
+  isAmbassador?: boolean;
 }) {
+  const TABS = isAmbassador ? AMBASSADOR_TABS : BASE_TABS;
   const [profile, setProfile] = useState<ProfileData>({
     username: initialUsername,
     avatar: initialAvatar ?? 1,
@@ -947,6 +954,11 @@ export default function ProfileClient({
               {visited.includes("teams") && (
                 <div {...panelProps("teams")}>
                   <TeamsTab />
+                </div>
+              )}
+              {isAmbassador && visited.includes("referrals") && (
+                <div {...panelProps("referrals")}>
+                  <ReferralsTab />
                 </div>
               )}
             </div>

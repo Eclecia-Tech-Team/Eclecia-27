@@ -4,6 +4,7 @@
 import { HOST_COLLEGE_MESSAGE, isHostCollege } from "@/lib/host-college";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useSession } from "next-auth/react";
+import { CAM_JOINED_EVENT, camFlagKey } from "@/components/common/Header";
 import { TransitionLink } from "@/components/common/TransitionLink";
 import { GoldButton, GoldActionButton } from "@/components/common/GoldButton";
 import { ASSETS } from "@/constants/assets";
@@ -137,6 +138,11 @@ export function CamPanel() {
 
       if (result.ambassador) {
         setAmbassador(result.ambassador);
+        // The header's account menu gains "My referrals" straight away.
+        try {
+          sessionStorage.setItem(camFlagKey(result.ambassador.userId), "1");
+        } catch {}
+        window.dispatchEvent(new Event(CAM_JOINED_EVENT));
       }
     } catch (err: unknown) {
       console.error("Submission failed:", err);
@@ -422,10 +428,10 @@ export function CamPanel() {
               {/* Navigation links */}
               <div className="flex items-center justify-between border-t border-gold/15 pt-4 text-xs font-mono">
                 <TransitionLink
-                  href="/profile"
+                  href="/profile?tab=referrals"
                   className="auth-link inline-flex items-center gap-1.5"
                 >
-                  ← Citizen Profile
+                  ← Your referrals
                 </TransitionLink>
                 <TransitionLink
                   href="/events"

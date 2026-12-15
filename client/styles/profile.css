@@ -1015,3 +1015,79 @@ a.pf-row-name:hover { color: #f0c96d; }
     display: none !important;
   }
 }
+
+/* Profile → Referrals (campus ambassadors). Same rows and seals as Events/Teams; on top, a tally of
+   three figures, then a switch whose indicator slides. */
+.rf-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.rf-code { padding-bottom: 6px; }
+
+.rf-tally { margin-top: 22px; }
+.rf-figures { display: flex; flex-wrap: wrap; gap: 14px 40px; }
+.rf-figures p { display: flex; align-items: baseline; gap: 10px; }
+.rf-figures strong { font-family: var(--font-cormorant), Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1; color: #f4d696; font-variant-numeric: lining-nums; }
+.rf-figures p[data-tone="ok"] strong { color: #9ccfa6; }
+.rf-figures p[data-tone="wait"] strong { color: #f0c96d; }
+.rf-figures span { font-family: var(--font-taiganja), Georgia, serif; font-size: 9.5px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(236, 228, 210, 0.6); }
+/* Phones: the three figures share one row, each number over its label. */
+@media (max-width: 639px) {
+  .rf-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .rf-figures p { flex-direction: column; align-items: flex-start; gap: 6px; padding-left: 12px; border-left: 1px solid rgba(217, 164, 65, 0.22); }
+  .rf-figures p:first-child { padding-left: 0; border-left: 0; }
+  .rf-figures strong { font-size: 34px; }
+  .rf-figures span { font-size: 8.5px; letter-spacing: 0.16em; line-height: 1.4; }
+}
+.rf-note { margin-top: 10px; font-size: 13px; line-height: 1.55; color: rgba(236, 228, 210, 0.5); }
+
+.rf-switch { position: relative; display: flex; gap: 26px; margin-top: 30px; border-bottom: 1px solid rgba(217, 164, 65, 0.18); overflow-x: auto; scrollbar-width: none; }
+.rf-switch button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0 12px; white-space: nowrap; font-family: var(--font-cormorant), Georgia, serif; font-size: 18px; font-weight: 600; color: rgba(236, 228, 210, 0.5); transition: color 0.3s; }
+.rf-switch button span { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 11px; font-weight: 400; color: rgba(236, 228, 210, 0.35); transition: color 0.3s; }
+.rf-switch button:hover { color: rgba(236, 228, 210, 0.85); }
+.rf-switch button[aria-selected="true"] { color: #f4d696; }
+.rf-switch button[aria-selected="true"] span { color: #f0c96d; }
+.rf-switch-line { position: absolute; left: 0; bottom: -1px; height: 2px; background: #f0c96d; box-shadow: 0 0 10px rgba(240, 201, 109, 0.5); opacity: 0; transition: translate 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s; }
+.rf-switch-line[data-ready="true"] { opacity: 1; }
+
+/* Rows fade up one after another whenever the filter changes. */
+.rf-list { animation: none; }
+.rf-list > li { animation: rf-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes rf-in { from { opacity: 0; transform: translateY(8px); } }
+.rf-who { color: rgba(236, 228, 210, 0.88); }
+.rf-date { font-size: 12.5px; color: rgba(236, 228, 210, 0.45); }
+.rf-none { padding: 30px 0; text-align: center; font-family: var(--font-cormorant), Georgia, serif; font-size: 18px; font-style: italic; color: rgba(236, 228, 210, 0.5); }
+.rf-empty { margin-top: 26px; max-width: 52ch; font-size: 14.5px; line-height: 1.65; color: rgba(236, 228, 210, 0.65); }
+.rf-foot { margin-top: 20px; padding: 14px 0 32px; border-top: 1px solid rgba(217, 164, 65, 0.12); font-size: 12.5px; line-height: 1.6; color: rgba(236, 228, 210, 0.45); }
+.rf-link { color: #f0c96d; text-decoration: underline; text-underline-offset: 3px; }
+.rf-link:hover { color: #f4d696; }
+.rf-link:disabled { opacity: 0.6; }
+/* Meta lines: a long college or leader name wraps inside its own line, icon kept on the first line. */
+.rf-list .pf-meta-item { max-width: 100%; align-items: flex-start; }
+.rf-list .pf-meta-item svg { margin-top: 2px; }
+.rf-list .pf-meta-item > span { min-width: 0; overflow-wrap: anywhere; }
+.rf-date-meta { display: none !important; }
+
+/* Phones (rows): status on the name's first line like Events; the date joins the meta. */
+@container pf-list (max-width: 540px) {
+  .rf-list .pf-row-side { display: none; }
+  .rf-date-meta { display: inline-flex !important; }
+  .rf-list .pf-seal[data-place="title"] { font-size: 8px; letter-spacing: 0.12em; }
+}
+
+/* Phones (header + footer). */
+@media (max-width: 639px) {
+  /* The code gets its own strip under the title: label left, code right, between fading hairlines. */
+  .rf-top { flex-direction: column; align-items: stretch; gap: 14px; }
+  .rf-code {
+    padding: 12px 0;
+    background:
+      linear-gradient(90deg, transparent, rgba(217, 164, 65, 0.35) 12%, rgba(217, 164, 65, 0.35) 88%, transparent) top / 100% 1px no-repeat,
+      linear-gradient(90deg, transparent, rgba(217, 164, 65, 0.35) 12%, rgba(217, 164, 65, 0.35) 88%, transparent) bottom / 100% 1px no-repeat;
+  }
+  .rf-code .pf-code { display: flex; width: 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .rf-code .pf-code-label { font-size: 8.5px; letter-spacing: 0.24em; }
+  .rf-code .pf-code-chars { font-size: 19px; }
+  .rf-foot { font-size: 11.5px; line-height: 1.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-list > li, .rf-switch-line { animation: none; transition: none; }
+}
+

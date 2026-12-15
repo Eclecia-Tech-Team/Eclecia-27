@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
+import Registration from "@/lib/models/Registrations";
 import Team from "@/lib/models/Team";
 import User from "@/lib/models/User";
-import { resolveReferral, syncReferralCounts } from "@/lib/referrals";
+import { syncReferralCounts } from "@/lib/referrals";
 import { confirmByMail, createRegistration, fail, loadRegistrant, paymentNote } from "@/lib/registration";
 
-/** Join an existing team of this event by its code. Body: `{ teamCode, refCode? }`. */
+/**
+ * Join an existing team of this event by its code. Body: `{ teamCode }`. A team is one referral,
+ * credited through its leader: members take the leader's referral code and any code they send is ignored.
+ */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const body = (await request.json().catch(() => ({}))) as { teamCode?: unknown; refCode?: string };
+    const body = (await request.json().catch(() => ({}))) as { teamCode?: unknown };
     const teamCode = typeof body.teamCode === "string" ? body.teamCode.trim().toUpperCase() : "";
-    const rawRefCode = typeof body.refCode === "string" ? body.refCode.trim().toUpperCase() : "";
     if (!teamCode) return fail(400, "BAD_CODE", "Enter your team's code.");
 
     const ctx = await loadRegistrant(id);
@@ -24,8 +27,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail(400, "BAD_CODE", "That code belongs to a team in a different event.");
     }
 
-    // Active ambassadors only, never your own code. Counted after the registration exists.
-    const validRefCode = await resolveReferral(rawRefCode, user._id);
+    // The team's referral is the leader's: members carry it too, so the team shows under that
+    // ambassador everywhere, but it still counts once (see syncReferralCounts).
+    const leaderReg = await Registration.findOne({ teamId: found._id, participant: found.teamLeader })
+      .select("referredByCode")
+      .lean<{ referredByCode?: string } | null>();
+    const validRefCode = leaderReg?.referredByCode || undefined;
 
     // Seat claimed atomically, so two people can't both take the last spot.
     const team = await Team.findOneAndUpdate(
