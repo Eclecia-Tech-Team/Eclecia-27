@@ -10,7 +10,7 @@ import { Board, Reading, Readings } from "./board";
 import { FilterBar, useGrouped } from "./FilterBar";
 import { PersonDrawer } from "./PersonDrawer";
 import { TeamDrawer } from "./TeamDrawer";
-import { Badge, Button, CheckAll, Copy, Empty, Pager, Segmented, Switch, Tag, fmtDate, num, pct, rupees, useAction, useQueryState, useSelection } from "./ui";
+import { Badge, Button, CheckAll, Copy, Drawer, Empty, Pager, Segmented, Switch, Tag, fmtDate, num, pct, rupees, useAction, useQueryState, useSelection } from "./ui";
 import { useAdminHref } from "./base";
 
 type Perms = { manage: boolean; verify: boolean; checkin: boolean; editPeople: boolean; mail: boolean };
@@ -71,13 +71,23 @@ export function RegistrationsDesk({ data: byKind, tab: serverTab, filtered, tabs
   const [team, setTeam] = useState<string | null>(initialTeam || null);
   // Teams start closed; click one to show its members.
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
+  // On a phone the table slides sideways, so a team's members open in a
+  // panel of their own instead of inside the table.
+  const [sheet, setSheet] = useState<string | null>(null);
+  // The last team shown stays in the panel while it slides out.
+  const [sheetTeam, setSheetTeam] = useState<string | null>(null);
+  const toggle = (id: string) => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      setSheetTeam(id);
+      return setSheet(id);
+    }
     setOpen((o) => {
       const n = new Set(o);
       if (n.has(id)) n.delete(id);
       else n.add(id);
       return n;
     });
+  };
   const sel = useSelection(data.rows.map(keyOf));
   const grouped = useGrouped<EntryRow>(get("group") === "event" ? eventOf : null, COLS);
   const s = data.stats;
@@ -146,7 +156,7 @@ export function RegistrationsDesk({ data: byKind, tab: serverTab, filtered, tabs
 
       {data.rows.length ? (
         <div className={`adm-panel overflow-x-auto transition-opacity ${filtering ? "opacity-60" : ""}`}>
-          <table className="adm-table min-w-[960px]">
+          <table className={`adm-table min-w-[960px]${tab === "team" ? " adm-teams" : ""}`}>
             <thead>
               <tr>
                 <th className="w-10">
@@ -209,6 +219,31 @@ export function RegistrationsDesk({ data: byKind, tab: serverTab, filtered, tabs
           </Button>
         </div>
       )}
+
+      {(() => {
+        const row = sheetTeam ? data.rows.find((r) => r.kind === "team" && r.team.id === sheetTeam) : undefined;
+        const t = row?.kind === "team" ? row : null;
+        return (
+          <Drawer
+            open={Boolean(sheet && t)}
+            onClose={() => setSheet(null)}
+            eyebrow={t ? (t.team.eventKind ? `${t.team.eventName} · ${t.team.eventKind}` : t.team.eventName) : undefined}
+            title={t?.team.name || "Unnamed team"}
+            footer={t && <Button onClick={() => { setSheet(null); setTeam(t.team.id); }}>Details</Button>}
+          >
+            {t && (
+              <Crew
+                team={t.team}
+                members={t.members}
+                perms={perms}
+                busy={pending}
+                onPerson={(id) => { setSheet(null); setPerson(id); }}
+                onCheckIn={(regId, v) => run(() => updateRegistration(regId, { checkedIn: v }), { success: v ? "Checked in" : "Check-in undone" })}
+              />
+            )}
+          </Drawer>
+        );
+      })()}
 
       <PersonDrawer id={person} onClose={() => setPerson(null)} perms={{ editPeople: perms.editPeople, manageRegs: perms.manage, verify: perms.verify, checkin: perms.checkin, mail: perms.mail }} onOpenTeam={(id) => { setPerson(null); setTeam(id); }} />
       <TeamDrawer id={team} onClose={() => setTeam(null)} perms={{ manage: perms.manage, pay: perms.verify, mail: perms.mail }} onOpenPerson={(id) => { setTeam(null); setPerson(id); }} />
@@ -325,60 +360,71 @@ function TeamRowView({ t, sel, expanded, onToggle, onDetails }: { t: TeamRow; se
   );
 }
 
-function Members({ team, members, perms, busy, onPerson, onCheckIn }: { team: TeamRow; members: TeamMember[]; perms: Perms; busy: boolean; onPerson: (id: string) => void; onCheckIn: (regId: string, v: boolean) => void }) {
-  const confirmed = members.filter((m) => m.verified).length;
-  const inside = members.filter((m) => m.checkedIn).length;
+type CrewProps = { team: TeamRow; members: TeamMember[]; perms: Perms; busy: boolean; onPerson: (id: string) => void; onCheckIn: (regId: string, v: boolean) => void };
+
+function Members(props: CrewProps) {
   return (
     <tr className="adm-crew-row">
       <td colSpan={COLS}>
-        <div className="adm-crew">
-          <div className="adm-crew-head">
-            <span>{members.length} {members.length === 1 ? "member" : "members"}</span>
-            <i />
-            <span>{confirmed} confirmed</span>
-            <i />
-            <span>{inside} checked in</span>
-            {team.size < team.min && (
-              <>
-                <i />
-                <span className="text-[var(--a-warn)]">needs {team.min - team.size} more to enter</span>
-              </>
-            )}
-          </div>
-          {members.length ? (
-            <ol className="adm-crew-list">
-              {members.map((m) => (
-                <li key={m.regId} data-leader={m.isLeader || undefined}>
-                  <span className="adm-crew-mark" aria-hidden>
-                    {(m.name.trim()[0] ?? "?").toUpperCase()}
-                  </span>
-                  <div className="adm-crew-who">
-                    <button type="button" onClick={() => onPerson(m.userId)}>
-                      {m.name}
-                    </button>
-                    {m.isLeader && <em>Leader</em>}
-                    <small>{m.college || "No college on file"}</small>
-                  </div>
-                  <div className="adm-crew-contact">
-                    <a href={`mailto:${m.email}`}>{m.email}</a>
-                    {m.phone ? <a href={`tel:${m.phone}`} className="adm-num">{m.phone}</a> : <small>No phone</small>}
-                  </div>
-                  <div className="adm-crew-id">{m.regCode ? <Copy text={m.regCode} /> : <small>No ID yet</small>}</div>
-                  <div className="adm-crew-state">
-                    <span data-ok={m.verified || undefined}>{m.verified ? "Confirmed" : "Not confirmed"}</span>
-                  </div>
-                  <label className="adm-crew-in">
-                    <Switch checked={m.checkedIn} disabled={!perms.checkin || busy || (!m.verified && !m.checkedIn)} label={`Checked in: ${m.name}`} onChange={(v) => onCheckIn(m.regId, v)} />
-                    <span>{m.checkedIn ? "In" : "Not in"}</span>
-                  </label>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="adm-crew-empty">Nobody in this team yet.</p>
-          )}
-        </div>
+        <Crew {...props} />
       </td>
     </tr>
+  );
+}
+
+/** A team's members: inside the table on wide screens, in a panel on phones. */
+function Crew({ team, members, perms, busy, onPerson, onCheckIn }: CrewProps) {
+  const confirmed = members.filter((m) => m.verified).length;
+  const inside = members.filter((m) => m.checkedIn).length;
+  return (
+    <div className="adm-crew">
+      <div className="adm-crew-head">
+        <span>{members.length} {members.length === 1 ? "member" : "members"}</span>
+        <i />
+        <span>{confirmed} confirmed</span>
+        <i />
+        <span>{inside} checked in</span>
+        {team.size < team.min && (
+          <>
+            <i />
+            <span className="text-[var(--a-warn)]">needs {team.min - team.size} more to enter</span>
+          </>
+        )}
+      </div>
+      {members.length ? (
+        <ol className="adm-crew-list">
+          {members.map((m) => (
+            <li key={m.regId} data-leader={m.isLeader || undefined}>
+              <span className="adm-crew-mark" aria-hidden>
+                {(m.name.trim()[0] ?? "?").toUpperCase()}
+              </span>
+              <div className="adm-crew-who">
+                <span className="adm-crew-name">
+                  <button type="button" onClick={() => onPerson(m.userId)}>
+                    {m.name}
+                  </button>
+                  {m.isLeader && <em>Leader</em>}
+                </span>
+                <small>{m.college || "No college on file"}</small>
+              </div>
+              <div className="adm-crew-contact">
+                <a href={`mailto:${m.email}`}>{m.email}</a>
+                {m.phone ? <a href={`tel:${m.phone}`} className="adm-num">{m.phone}</a> : <small>No phone</small>}
+              </div>
+              <div className="adm-crew-id">{m.regCode ? <Copy text={m.regCode} /> : <small>No ID yet</small>}</div>
+              <div className="adm-crew-state">
+                <span data-ok={m.verified || undefined}>{m.verified ? "Confirmed" : "Not confirmed"}</span>
+              </div>
+              <label className="adm-crew-in">
+                <Switch checked={m.checkedIn} disabled={!perms.checkin || busy || (!m.verified && !m.checkedIn)} label={`Checked in: ${m.name}`} onChange={(v) => onCheckIn(m.regId, v)} />
+                <span>{m.checkedIn ? "In" : "Not in"}</span>
+              </label>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="adm-crew-empty">Nobody in this team yet.</p>
+      )}
+    </div>
   );
 }
