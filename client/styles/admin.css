@@ -1080,6 +1080,7 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 }
 .adm-crew-list > li[data-leader] .adm-crew-mark { border-color: rgba(217, 164, 65, 0.7); color: #ffd875; background: rgba(217, 164, 65, 0.08); }
 .adm-crew-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+.adm-crew-name { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
 .adm-crew-who button { color: #f4ebd7; font-size: 14px; font-weight: 500; text-align: left; }
 .adm-crew-who button:hover { color: #ffd875; }
 .adm-crew-who em {
@@ -1309,20 +1310,18 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
   .adm-table td { padding: 10px 12px; }
   .adm-table th { padding: 10px 12px 9px; }
 
-  /* A team's crew sits still at screen width while the table beside it
-     slides, and each member reads as a short stack, not a wide strip. */
-  .adm-table .adm-crew-row > td { padding: 0 0 16px 0 !important; }
+  /* A team's crew: each member reads as a short stack, not a wide strip. */
   .adm-table .adm-crew-row * { white-space: normal; }
-  .adm-crew { position: sticky; left: 0; width: calc(100vw - 32px); box-sizing: border-box; padding: 2px 6px 2px 14px; }
   .adm-crew-head { gap: 6px 8px; font-size: 9.5px; letter-spacing: 0.12em; }
   .adm-crew-list > li {
     grid-template-columns: 30px minmax(0, 1fr) auto;
-    grid-template-areas: "mark who who" ". contact contact" ". id id" ". state in";
+    grid-template-areas: "mark name in" ". college college" ". contact contact" ". id state";
     align-items: center; gap: 6px 12px; padding: 12px 0;
   }
   .adm-crew-mark { grid-area: mark; align-self: start; }
-  .adm-crew-who { grid-area: who; }
-  .adm-crew-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+  .adm-crew-who { display: contents; }
+  .adm-crew-name { grid-area: name; }
+  .adm-crew-who small { grid-area: college; margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
   .adm-crew-contact { grid-area: contact; flex-direction: row; flex-wrap: wrap; gap: 2px 14px; }
   .adm-crew-contact a { white-space: nowrap !important; max-width: 100%; }
   .adm-crew-id { grid-area: id; }
@@ -1337,4 +1336,75 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 @media (max-width: 767px) {
   .adm-drawer .grid > .adm-reading { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 10px; }
   .adm-drawer .grid > .adm-reading > span { align-self: end; }
+}
+
+/* Phones: team events stay a table that slides sideways; tapping a team
+   opens its members in a panel (a drawer) instead of inside the table. */
+@media (max-width: 767px) {
+  .adm-drawer .adm-crew { border-left: 0; padding: 0; animation: none; }
+  .adm-drawer .adm-crew-head { padding: 0 0 12px; }
+  /* "Needs N more" gets its own line, without a stray diamond before it. */
+  .adm-crew-head > i:nth-child(6) { display: none; }
+  .adm-crew-head > span:nth-child(7) { flex-basis: 100%; }
+  .adm-drawer .adm-crew-list > li { grid-template-columns: 30px minmax(0, 1fr) auto; column-gap: 12px; padding: 14px 0; }
+  .adm-drawer .adm-crew-contact { font-size: 12.5px; }
+  .adm-drawer .adm-crew-contact a { color: var(--a-dim); }
+  .adm-drawer .adm-crew-state { justify-self: end; }
+  .adm-drawer .adm-crew-in { gap: 8px; font-size: 12px; }
+  .adm-drawer .adm-crew-empty { padding: 0; }
+}
+
+/* Phones: figures sit in a tidy two-by-two, one hairline between rows,
+   labels on one line. A trailing odd item (the paste-IDs box on Payments)
+   takes the full width, its words on the left and its button on the right. */
+@media (max-width: 767px) {
+  .adm-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; margin-left: 0; padding: 0; }
+  .adm-readings::before, .adm-readings::after { left: 0; }
+  .adm-readings > * { margin-left: 0; padding: 16px 0 16px 16px; border-left: 1px solid var(--a-line); border-top: 1px solid var(--a-line); }
+  .adm-readings > :nth-child(odd) { padding-left: 0; border-left: 0; }
+  .adm-readings > :nth-child(-n + 2) { border-top: 0; }
+  .adm-head + .adm-board > .adm-readings:first-child > :nth-child(-n + 2), .adm-head + .adm-readings > :nth-child(-n + 2) { padding-top: 0; }
+  .adm-readings > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .adm-readings > :not(.adm-reading):last-child { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 16px; }
+  .adm-readings > :not(.adm-reading):last-child > :not(p) { white-space: nowrap; }
+  .adm-readings > :not(.adm-reading):last-child > p { flex: 1 1 0; min-width: 12rem; }
+  .adm-readings > :not(.adm-reading):last-child > :last-child:is(a, button) { margin-left: auto; }
+  .adm-reading { gap: 8px; }
+  .adm-reading > span, .adm-reading > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adm-reading > span { font-size: 9.5px; letter-spacing: 0.14em; }
+  .adm-reading > small { display: block; min-height: 0; }
+  .adm-reading > b { font-size: 34px; }
+}
+
+/* Phones: a page's export buttons sit small at the top right, level with
+   the eyebrow, instead of a row of their own under the introduction. */
+@media (max-width: 767px) {
+  .adm-head-actions:not(:has([data-size])) { position: absolute; top: -6px; right: 0; gap: 6px; }
+  .adm-head-actions:not(:has([data-size])) .adm-btn { height: 28px; min-height: 0; padding: 0 10px; font-size: 12px; }
+}
+
+/* Phones: side panels slide in from the edge and back out when closed,
+   and the dimmed page behind fades with them. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .adm-drawer { border-left: 0; animation: adm-sheet-in 0.36s var(--ease-drawer) both; }
+  .adm-drawer[data-leaving] { pointer-events: none; }
+  .adm-drawer[data-leaving] { animation: adm-sheet-out 0.26s cubic-bezier(0.4, 0, 0.9, 0.6) both; }
+  .adm-scrim { animation: adm-fade 0.3s ease-out both; }
+  .adm-scrim[data-leaving] { animation: adm-fade-out 0.26s ease-in both; }
+}
+@keyframes adm-sheet-in { from { transform: translateX(100%); } }
+@keyframes adm-sheet-out { to { transform: translateX(100%); } }
+@keyframes adm-fade-out { to { opacity: 0; } }
+
+/* Phones: a side panel covers the whole screen, so it carries the admin
+   panel's own night sky (same picture, same strength, same place) rather
+   than a flat black sheet; only the page's content is hidden behind it. */
+@media (max-width: 767px) {
+  .adm-drawer { isolation: isolate; background: var(--a-bg); }
+  .adm-drawer::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: url("https://res.cloudinary.com/efkowwyw/image/upload/v1790507575/bg-layer1.webp") center / cover no-repeat;
+    opacity: 0.38;
+  }
+  .adm-drawer .adm-overlay-head, .adm-drawer .adm-overlay-foot { background: transparent; }
 }
