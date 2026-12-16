@@ -315,11 +315,29 @@ function useOverlay(open: boolean, onClose: () => void) {
 /** Side panel for looking at one thing (a person, a team) without leaving the list. */
 export function Drawer({ open, onClose, eyebrow, title, children, footer }: { open: boolean; onClose: () => void; eyebrow?: string; title: ReactNode; children: ReactNode; footer?: ReactNode }) {
   useOverlay(open, onClose);
-  if (!open) return null;
+  // On a phone the panel slides back out when closed instead of vanishing.
+  const [shown, setShown] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  if (open && (!shown || leaving)) {
+    setShown(true);
+    setLeaving(false);
+  } else if (!open && shown && !leaving) {
+    if (window.matchMedia("(max-width: 767px) and (prefers-reduced-motion: no-preference)").matches) setLeaving(true);
+    else setShown(false);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => {
+      setShown(false);
+      setLeaving(false);
+    }, 260);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  if (!shown) return null;
   return (
     <>
-      <div className="adm-scrim" onClick={onClose} aria-hidden />
-      <aside className="adm-drawer" role="dialog" aria-modal="true">
+      <div className="adm-scrim" data-leaving={leaving || undefined} onClick={onClose} aria-hidden />
+      <aside className="adm-drawer" data-leaving={leaving || undefined} role="dialog" aria-modal="true">
         <div className="adm-overlay-head">
           <div className="min-w-0">
             {eyebrow && <p className="adm-eyebrow mb-2">{eyebrow}</p>}
