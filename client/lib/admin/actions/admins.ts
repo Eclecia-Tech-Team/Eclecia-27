@@ -3,6 +3,7 @@
 import connect from "@/lib/mongoose";
 import AdminUser from "@/lib/models/AdminUser";
 import { sendAdminInviteEmail } from "@/lib/auth-mail";
+import { after } from "next/server";
 import { guard } from "@/lib/admin/session";
 import { audit } from "@/lib/admin/audit";
 import { ROLE_ACCESS, ROLE_INFO, isAdminRole, type AdminRole } from "@/lib/admin/access";
@@ -42,14 +43,15 @@ export async function inviteAdmin(input: { email: string; role: string; events: 
   const eventNames = r.events.length
     ? (await Event.find({ _id: { $in: r.events } }).select("eventName").sort({ eventName: 1 }).lean<{ eventName: string }[]>()).map((e) => e.eventName)
     : [];
-  sendAdminInviteEmail(email, {
+  // `after`: the invite still goes out even though the action returns first.
+  after(() =>
+    sendAdminInviteEmail(email, {
     role: ROLE_INFO[r.role].label,
     can: ROLE_ACCESS[r.role].can,
     events: eventNames,
     invitedBy: g.admin.id === "master" ? "Super Admin" : g.admin.email,
     loginUrl: `${site}${adminPath("/login")}`,
-  }).catch((err) =>
-    console.error("[admin] invite mail failed", err),
+    }).catch((err) => console.error("[admin] invite mail failed", err)),
   );
   return { ok: true };
 }
