@@ -869,6 +869,17 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 .adm-shell:has(.adm-bulk, .adm-savebar) .adm-dock { opacity: 0; pointer-events: none; transform: translate(-50%, 140%); }
 .adm-toasts { bottom: 92px !important; }
 
+/* Tablet: the full dock is too wide at these sizes, so it tightens up and the
+   current screen shows as a gold icon only (its name stays in the tooltip). */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .adm-dock-bar { gap: 1px; padding: 5px; }
+  .adm-dock-sep { margin: 0 2px; }
+  .adm-dock-item { min-width: 36px; height: 38px; padding: 0 8px; }
+  .adm-dock-me > .adm-dock-item { padding: 0 4px; }
+  .adm-dock-item[aria-current="page"] .adm-dock-name { display: none; }
+  .adm-dock-item[aria-current="page"] .adm-dock-tip { display: block; }
+}
+
 /* Phone: a tab bar across the bottom, the main screens plus More. */
 @media (max-width: 767px) {
   .adm-dock { left: 0; right: 0; bottom: 0; max-width: none; transform: none; }
@@ -1260,7 +1271,7 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 
 /* The roster: columns on wide screens, stacked rows on phones. */
 .adm-roster { border-top: 1px solid rgba(244, 235, 215, 0.12); }
-.adm-roster-head, .adm-roster-row { display: grid; grid-template-columns: minmax(240px, 1.6fr) minmax(150px, 1.1fr) minmax(140px, 1fr) 130px minmax(250px, auto); gap: 20px; align-items: center; }
+.adm-roster-head, .adm-roster-row { display: grid; grid-template-columns: minmax(240px, 1.6fr) minmax(150px, 1.1fr) minmax(140px, 1fr) 130px 40px; gap: 20px; align-items: center; }
 .adm-roster-head { padding: 12px 4px; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(244, 235, 215, 0.4); border-bottom: 1px solid rgba(244, 235, 215, 0.08); }
 .adm-roster-item { border-bottom: 1px solid rgba(244, 235, 215, 0.07); transition: background 0.2s ease; }
 .adm-roster-item:hover, .adm-roster-item[data-editing] { background: rgba(244, 235, 215, 0.025); }
@@ -1281,11 +1292,27 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 .adm-roster-dim { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: rgba(244, 235, 215, 0.6); }
 .adm-roster-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
 .adm-roster-edit { display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 18px 50px; }
+/* Narrow screens: each person takes two short lines next to their initial:
+   the email (with the ⋯ at the right); then role, status and last sign-in
+   on one line. An Event POC's events go on a third. */
 @media (max-width: 1099px) {
   .adm-roster-head { display: none; }
-  .adm-roster-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
-  .adm-roster-row > :nth-child(3), .adm-roster-row > :nth-child(4) { display: none; }
-  .adm-roster-row > :nth-child(5) { grid-column: 1 / -1; justify-content: flex-start; margin-left: 38px; }
+  .adm-roster-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; padding-left: 50px; }
+  .adm-roster-row .adm-roster-mark { position: absolute; left: 4px; top: 14px; }
+  .adm-roster-row > .adm-roster-who, .adm-roster-row > .adm-roster-who > div, .adm-roster-row > :nth-child(2) { display: contents; }
+  .adm-roster-mail { order: 1; flex: 0 0 100%; }
+  .adm-roster-role { order: 2; gap: 6px; font-size: 12.5px; }
+  .adm-roster-state { order: 3; margin-top: 0; font-size: 11.5px; }
+  .adm-roster-row > .adm-roster-last { order: 4; font-size: 11.5px; }
+  .adm-roster-row > .adm-roster-last::before { content: "Last in "; }
+  .adm-roster-row > .adm-roster-last[data-never] { display: none; }
+  .adm-roster-row > :nth-child(3) { display: none; }
+  .adm-roster-warn { order: 5; flex: 0 0 100%; margin-top: 0; }
+  .adm-roster-events { order: 6; flex: 0 0 100%; margin-top: 0; white-space: normal; line-height: 1.5; }
+  /* The buttons move behind a ⋯ at the right edge of the row. */
+  .adm-roster-row .adm-roster-mail { padding-right: 40px; }
+  .adm-roster-row > .adm-roster-actions { display: contents; }
+  .adm-roster-dim { font-size: 12px; color: var(--a-faint); }
   .adm-roster-edit { padding-left: 4px; }
 }
 
@@ -1408,3 +1435,63 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
   }
   .adm-drawer .adm-overlay-head, .adm-drawer .adm-overlay-foot { background: transparent; }
 }
+
+/* The ⋯ options button on an admin's row. On narrow screens it sits at the
+   right edge, level with the email. */
+.adm-rowmenu { display: block; }
+@media (max-width: 1099px) { .adm-rowmenu { position: absolute; right: -6px; top: 6px; } }
+.adm-rowmenu-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 8px; color: var(--a-dim); transition: color 0.15s, border-color 0.15s, background-color 0.15s; }
+.adm-rowmenu-btn > svg { width: 18px; height: 18px; }
+.adm-rowmenu-btn:hover, .adm-rowmenu[data-open] .adm-rowmenu-btn { color: var(--a-gold-hi); border-color: var(--a-line-2); background: rgba(236, 228, 210, 0.04); }
+/* The sheet the ⋯ pulls up from the bottom of the screen. */
+.adm-rowsheet-scrim { position: fixed; inset: 0; z-index: 125; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(2px); animation: adm-fade 0.24s ease; }
+.adm-rowsheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 130;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 8px 14px calc(14px + env(safe-area-inset-bottom));
+  border: 1px solid var(--a-line-2); border-bottom: 0; border-top-color: rgba(217, 164, 65, 0.45);
+  border-radius: 20px 20px 0 0; background: #0b0b0e;
+  box-shadow: 0 -24px 60px -12px rgba(0, 0, 0, 0.9);
+  animation: adm-rowsheet-up 0.32s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.adm-rowsheet[data-leaving] { animation: adm-rowsheet-down 0.24s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.adm-rowsheet-scrim[data-leaving] { animation: adm-fade-out 0.24s ease forwards; }
+@keyframes adm-rowsheet-up { from { transform: translateY(100%); } }
+@keyframes adm-rowsheet-down { to { transform: translateY(100%); } }
+.adm-rowsheet-grip { align-self: center; width: 38px; height: 4px; margin-bottom: 4px; border-radius: 99px; background: rgba(236, 228, 210, 0.18); }
+.adm-rowsheet-head { display: flex; align-items: center; gap: 12px; padding: 2px 4px 12px; border-bottom: 1px solid var(--a-line); }
+.adm-rowsheet-mark { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 1px solid rgba(217, 164, 65, 0.45); border-radius: 99px; font-family: var(--font-cormorant), serif; font-size: 17px; color: var(--a-gold); }
+.adm-rowsheet-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--a-text); }
+.adm-rowsheet-role { display: block; margin-top: 2px; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 9.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--a-gold); }
+.adm-rowsheet-list { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--a-line); border-radius: 14px; background: rgba(236, 228, 210, 0.025); }
+.adm-rowsheet-list > button, .adm-rowsheet-list > button.adm-btn {
+  display: flex; width: 100%; height: auto; min-height: 52px; align-items: center; justify-content: flex-start; gap: 12px;
+  padding: 0 16px; border: 0; border-radius: 0; background: transparent;
+  font-size: 15px; font-weight: 400; text-align: left; color: var(--a-text); cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.adm-rowsheet-list.adm-rowsheet-list > button + button { border-top: 1px solid var(--a-line); }
+.adm-rowsheet-list > button > svg { width: 18px; height: 18px; flex: none; color: var(--a-dim); }
+.adm-rowsheet-list > button:active { background: rgba(236, 228, 210, 0.06); }
+.adm-rowsheet-list > button.adm-btn[data-tone="bad"], .adm-rowsheet-list > button.adm-btn[data-tone="bad"] > svg { color: var(--a-bad); }
+.adm-rowsheet-list > button:disabled { opacity: 0.5; cursor: default; }
+.adm-rowsheet-cancel { min-height: 50px; border: 1px solid var(--a-line); border-radius: 14px; background: rgba(236, 228, 210, 0.04); font-size: 15px; color: var(--a-dim); }
+.adm-rowsheet-cancel:active { background: rgba(236, 228, 210, 0.08); }
+/* Wider screens: the same panel hangs under the ⋯ instead of sliding up. */
+.adm-rowsheet-scrim[data-hang] { background: transparent; backdrop-filter: none; }
+.adm-rowsheet[data-hang] {
+  left: auto; bottom: auto; width: 290px; padding: 10px; gap: 8px;
+  border-bottom: 1px solid var(--a-line-2); border-radius: 14px;
+  box-shadow: 0 26px 60px -18px rgba(0, 0, 0, 0.92);
+  animation: adm-select-in 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.adm-rowsheet[data-hang][data-leaving] { animation: adm-fade-out 0.14s ease forwards; }
+.adm-rowsheet[data-hang] .adm-rowsheet-grip, .adm-rowsheet[data-hang] .adm-rowsheet-cancel { display: none; }
+.adm-rowsheet[data-hang] .adm-rowsheet-head { padding: 4px 4px 10px; }
+.adm-rowsheet[data-hang] .adm-rowsheet-mark { width: 30px; height: 30px; font-size: 15px; }
+.adm-rowsheet[data-hang] .adm-rowsheet-title { font-size: 13px; }
+.adm-rowsheet[data-hang] .adm-rowsheet-list { border-radius: 10px; }
+.adm-rowsheet[data-hang] .adm-rowsheet-list > button { min-height: 42px; padding: 0 12px; font-size: 13.5px; }
+.adm-rowsheet[data-hang] .adm-rowsheet-list > button:hover { background: rgba(236, 228, 210, 0.05); }
+.adm-rowsheet[data-hang] .adm-rowsheet-list > button > svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .adm-rowsheet, .adm-rowsheet-scrim { animation: none; } }
