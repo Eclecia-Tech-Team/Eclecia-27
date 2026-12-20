@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { KeyRound, MoreHorizontal, Trash2, UserCog } from "lucide-react";
 import type { AdminRow, EventOption } from "@/lib/admin/queries";
 import { ROLE_INFO, ROLE_ORDER, type AdminRole } from "@/lib/admin/access";
 import { inviteAdmin, removeAdmin, resetAdminPassword, updateAdmin } from "@/lib/admin/actions/admins";
 import { FilterBar } from "./FilterBar";
-import { Button, ConfirmButton, fmtDate, useAction, useQueryState } from "./ui";
+import { Button, ConfirmButton, fmtDate, useAction, useQueryState, useScrollLock } from "./ui";
 
 type RoleValue = { role: AdminRole; events: string[] };
 
@@ -170,7 +172,7 @@ export function AdminsManager({ admins, meId, events }: { admins: AdminRow[]; me
             <span role="columnheader">Role</span>
             <span role="columnheader">Added by</span>
             <span role="columnheader">Last in</span>
-            <span role="columnheader" className="text-right">Manage</span>
+            <span role="columnheader" className="sr-only">Options</span>
           </div>
           {shown.map((a) => {
             const edit = editId === a.id;
@@ -205,24 +207,31 @@ export function AdminsManager({ admins, meId, events }: { admins: AdminRow[]; me
                   <p className="adm-roster-dim" role="cell" title={a.invitedBy}>
                     {a.invitedBy === "master key" ? "Master key" : a.invitedBy}
                   </p>
-                  <p className="adm-roster-dim" role="cell">
+                  <p className="adm-roster-dim adm-roster-last" role="cell" data-never={a.lastLoginAt ? undefined : ""}>
                     {a.lastLoginAt ? fmtDate(a.lastLoginAt) : "Never"}
                   </p>
                   <div className="adm-roster-actions" role="cell">
                     {a.id !== meId && !edit && (
-                      <>
-                        <Button size="sm" variant="ghost" onClick={() => { setEditing({ id: a.id, role: a.role, events: a.events }); setEditId(a.id); }}>
-                          Change role
-                        </Button>
-                        {a.joined && (
-                          <ConfirmButton size="sm" variant="ghost" disabled={pending} confirm="Reset? Signs them out" onConfirm={() => run(() => resetAdminPassword(a.id), { success: "Password reset. They pick a new one at next sign-in." })}>
-                            Reset password
-                          </ConfirmButton>
+                      <RowMenu label={`Options for ${a.email}`} title={a.email} role={ROLE_INFO[a.role].label}>
+                        {(close) => (
+                          <>
+                            <button type="button" role="menuitem" onClick={() => { close(); setEditing({ id: a.id, role: a.role, events: a.events }); setEditId(a.id); }}>
+                              <UserCog aria-hidden />
+                              Change role
+                            </button>
+                            {a.joined && (
+                              <ConfirmButton role="menuitem" variant="ghost" disabled={pending} confirm={<><KeyRound aria-hidden />Confirm reset · signs them out</>} onConfirm={() => { close(); run(() => resetAdminPassword(a.id), { success: "Password reset. They pick a new one at next sign-in." }); }}>
+                                <KeyRound aria-hidden />
+                                Reset password
+                              </ConfirmButton>
+                            )}
+                            <ConfirmButton role="menuitem" variant="ghost" data-tone="bad" disabled={pending} confirm={<><Trash2 aria-hidden />Confirm: remove access</>} onConfirm={() => { close(); run(() => removeAdmin(a.id), { success: `${a.email} removed` }); }}>
+                              <Trash2 aria-hidden />
+                              Remove access
+                            </ConfirmButton>
+                          </>
                         )}
-                        <ConfirmButton size="sm" variant="danger" disabled={pending} confirm="Remove access?" onConfirm={() => run(() => removeAdmin(a.id), { success: `${a.email} removed` })}>
-                          Remove
-                        </ConfirmButton>
-                      </>
+                      </RowMenu>
                     )}
                   </div>
                 </div>
@@ -248,6 +257,80 @@ export function AdminsManager({ admins, meId, events }: { admins: AdminRow[]; me
       ) : (
         <p className="text-[14px] text-parchment/55">{admins.length ? "Nobody matches that search." : "No admins yet. Invite yourself first."}</p>
       )}
+    </div>
+  );
+}
+
+/** A ⋯ button with a person's actions. On phones a sheet pulls up from the
+    bottom; on wider screens the same panel opens under the button. */
+function RowMenu({ label, title, role, children }: { label: string; title: string; role: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  // Where the panel hangs on wider screens; null on phones (bottom sheet).
+  const [at, setAt] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
+  useScrollLock(open && !at);
+  const show = (btn: HTMLElement) => {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      const r = btn.getBoundingClientRect();
+      const right = document.documentElement.clientWidth - r.right;
+      setAt(r.bottom + 300 > window.innerHeight ? { bottom: window.innerHeight - r.top + 6, right } : { top: r.bottom + 6, right });
+    } else setAt(null);
+    setOpen(true);
+  };
+  const close = () => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setOpen(false);
+    else setLeaving(true);
+  };
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => {
+      setOpen(false);
+      setLeaving(false);
+    }, 240);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setLeaving(true);
+    // The hanging panel would drift from its button, so it closes on scroll.
+    const drift = () => at && setOpen(false);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", drift, true);
+    window.addEventListener("resize", drift);
+    return () => {
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", drift, true);
+      window.removeEventListener("resize", drift);
+    };
+  }, [open, at]);
+  return (
+    <div className="adm-rowmenu" data-open={open || undefined}>
+      <button type="button" className="adm-rowmenu-btn" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={(e) => show(e.currentTarget)}>
+        <MoreHorizontal aria-hidden />
+      </button>
+      {open &&
+        createPortal(
+          <>
+            <div className="adm-rowsheet-scrim" data-leaving={leaving || undefined} data-hang={at ? "" : undefined} onClick={close} aria-hidden />
+            <div className="adm-rowsheet" role="dialog" aria-modal="true" aria-label={label} data-leaving={leaving || undefined} data-hang={at ? "" : undefined} style={at ?? undefined}>
+              <span className="adm-rowsheet-grip" aria-hidden />
+              <div className="adm-rowsheet-head">
+                <span className="adm-rowsheet-mark" aria-hidden>{title.charAt(0).toUpperCase()}</span>
+                <span className="min-w-0">
+                  <span className="adm-rowsheet-title">{title}</span>
+                  <span className="adm-rowsheet-role">{role}</span>
+                </span>
+              </div>
+              <div className="adm-rowsheet-list" role="menu">
+                {children(close)}
+              </div>
+              <button type="button" className="adm-rowsheet-cancel" onClick={close}>
+                Cancel
+              </button>
+            </div>
+          </>,
+          document.querySelector(".adm") ?? document.body,
+        )}
     </div>
   );
 }

@@ -77,7 +77,7 @@ export function Button({ variant, size, className = "", type = "button", ...rest
 }
 
 /** Button that asks again on the first click, for anything that can't be undone. */
-export function ConfirmButton({ children, confirm = "Sure?", onConfirm, ...rest }: Omit<BtnProps, "onClick"> & { confirm?: string; onConfirm: () => void }) {
+export function ConfirmButton({ children, confirm = "Sure?", onConfirm, ...rest }: Omit<BtnProps, "onClick"> & { confirm?: ReactNode; onConfirm: () => void }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
