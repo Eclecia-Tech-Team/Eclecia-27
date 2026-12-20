@@ -7,6 +7,7 @@ import Team from "@/lib/models/Team";
 import User, { type IUserDocument } from "@/lib/models/User";
 import { eventLookup } from "@/lib/events";
 import { sendEventRegistrationEmail } from "@/lib/auth-mail";
+import { after } from "next/server";
 import generateCode from "@/lib/generateTeamID";
 import { whenText } from "@/constants/schedule";
 import { getSettings } from "@/lib/settings";
@@ -92,7 +93,11 @@ export async function createRegistration(data: Record<string, unknown>) {
   }
 }
 
-/** Confirmation mail; never fails the registration it confirms. */
+/**
+ * Confirmation mail; never fails the registration it confirms. Sent with `after` so the reply isn't
+ * held up, yet the server keeps running until the mail is out (a bare promise can be cut off once the
+ * response is sent on serverless hosting, which lost some confirmations).
+ */
 export function confirmByMail(
   user: IUserDocument,
   event: IEventDocument,
@@ -100,22 +105,24 @@ export function confirmByMail(
   team?: { teamName?: string; teamCode: string; isTeamLeader: boolean },
 ) {
   const when = whenText(event);
-  void sendEventRegistrationEmail(user.email, {
-    registrationCode,
-    eventSlug: event.slug,
-    minMembers: team ? event.minMembersPerTeam : undefined,
-    // Members don't pay; only solo registrants and leaders get the "use this to pay" line.
-    isPayer: !team || team.isTeamLeader,
-    isPaidEvent: event.isPaidEvent,
-    participantName: user.fullName || user.username,
-    eventName: event.eventName,
-    category: event.category,
-    teamName: team?.teamName,
-    teamCode: team?.teamCode,
-    isTeamLeader: team?.isTeamLeader,
-    venue: event.venue && event.venue !== "TBA" ? event.venue : undefined,
-    schedule: when.date ? `${when.date}, ${when.time ?? "time to be announced"}` : undefined,
-  }).catch((err) => console.error("[registration] mail_failed", err));
+  after(() =>
+    sendEventRegistrationEmail(user.email, {
+      registrationCode,
+      eventSlug: event.slug,
+      minMembers: team ? event.minMembersPerTeam : undefined,
+      // Members don't pay; only solo registrants and leaders get the "use this to pay" line.
+      isPayer: !team || team.isTeamLeader,
+      isPaidEvent: event.isPaidEvent,
+      participantName: user.fullName || user.username,
+      eventName: event.eventName,
+      category: event.category,
+      teamName: team?.teamName,
+      teamCode: team?.teamCode,
+      isTeamLeader: team?.isTeamLeader,
+      venue: event.venue && event.venue !== "TBA" ? event.venue : undefined,
+      schedule: when.date ? `${when.date}, ${when.time ?? "time to be announced"}` : undefined,
+    }).catch((err) => console.error("[registration] mail_failed", err)),
+  );
 }
 
 /** Paid entries start unverified; solo registrants and leaders pay with their registration ID. */
