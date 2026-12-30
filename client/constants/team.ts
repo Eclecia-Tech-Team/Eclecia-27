@@ -32,7 +32,8 @@ export interface TeamGroup {
 
 /** Photos, quotes and links, by name exactly as listed below. */
 const EXTRAS: Record<string, Partial<TeamPerson>> = {
-  // "Arnab Sengupta": { photo: "https://res.cloudinary.com/...", line: "...", instagram: "https://..." },
+  // "Name": { photo: "https://res.cloudinary.com/...", line: "...", instagram: "https://...", linkedin: "https://..." },
+  "Arnab Sengupta": { line: "Just script it." },
 };
 
 /** Rows are "Name | study", or "Name | study | role" where the role differs from the rest. */
