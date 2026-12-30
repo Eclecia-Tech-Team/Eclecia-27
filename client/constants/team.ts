@@ -1,9 +1,9 @@
 /**
- * The people on /team, from the Eclecia 2027 team list.
+ * The starting list for /team, from the Eclecia 2027 team list.
  *
- * Edit this file only; the page works out its own layout for any number of
- * people, and teams can be added, removed or reordered. Phone numbers and
- * college mail ids are in the original sheet and stay out of here on purpose:
+ * Once it has been brought into the panel (Admin, Team page) the database is
+ * what the site shows, and edits here change nothing. Phone numbers and college
+ * mail ids are in the original sheet and stay out of here on purpose:
  * everything in this file is public.
  */
 export interface TeamPerson {

@@ -4,8 +4,9 @@
 import { useState } from "react";
 import type { TeamPerson } from "@/constants/team";
 
-/** Cloudinary originals can be any size: ask for a face-centred crop of the arch. */
+/** Uploads come in two sizes; Cloudinary originals can be any size, so ask for a face-centred crop of the arch. */
 function sized(src: string, width: number) {
+  if (src.startsWith("/api/team-photo/")) return width > 420 ? src : `${src}?size=small`;
   if (!src.includes("res.cloudinary.com") || !src.includes("/image/upload/")) return src;
   return src.replace("/image/upload/", `/image/upload/f_auto,q_auto,c_fill,g_face,w_${width},h_${Math.round(width * 1.36)}/`);
 }

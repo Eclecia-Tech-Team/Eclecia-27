@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TeamView } from "@/components/team/TeamView";
-import { TEAM_GROUPS } from "@/constants/team";
+import { getTeamGroups } from "@/lib/crew";
 import { getBreadcrumbJsonLd, ROUTES } from "@/constants/seo";
 
 const route = ROUTES.find((r) => r.path === "/team")!;
@@ -19,7 +19,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function TeamPage() {
+/** Edits in the panel redraw the page at once; this only covers changes made some other way. */
+export const revalidate = 300;
+
+export default async function TeamPage() {
+  const groups = await getTeamGroups();
   const breadcrumbJsonLd = getBreadcrumbJsonLd(
     "/team",
     process.env.NEXT_PUBLIC_SITE_URL,
@@ -31,7 +35,7 @@ export default function TeamPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <TeamView groups={TEAM_GROUPS} />
+      <TeamView groups={groups} />
     </>
   );
 }

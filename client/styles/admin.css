@@ -1495,3 +1495,37 @@ a.adm-sbar-fig:hover { background: rgba(236, 228, 210, 0.05); }
 .adm-rowsheet[data-hang] .adm-rowsheet-list > button:hover { background: rgba(236, 228, 210, 0.05); }
 .adm-rowsheet[data-hang] .adm-rowsheet-list > button > svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: reduce) { .adm-rowsheet, .adm-rowsheet-scrim { animation: none; } }
+
+/* === Team page editor (/crew) === */
+.adm-sort { border-top: 1px solid var(--a-line); }
+.adm-sort > li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--a-line); }
+.adm-sort > li[data-dragged] { opacity: 0.45; background: rgba(217, 164, 65, 0.07); }
+.adm-sort-grip { display: none; flex: none; color: var(--a-ghost); cursor: grab; }
+.adm-sort-arrows { display: flex; flex: none; margin-left: auto; }
+@media (hover: hover) {
+  .adm-sort-grip { display: block; }
+  .adm-sort-arrows { opacity: 0; transition: opacity 0.12s; }
+  .adm-sort > li:hover > .adm-sort-arrows, .adm-sort-arrows:focus-within { opacity: 1; }
+}
+.adm-sort-teams .adm-sort-arrows .adm-btn { width: 24px; }
+
+.adm-castteam { display: flex; flex: 1; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 4px; text-align: left; font-size: 14px; color: var(--a-dim); cursor: pointer; transition: color 0.12s; }
+.adm-castteam .adm-num { font-size: 12px; color: var(--a-faint); }
+.adm-castteam:hover, .adm-castteam[aria-current] { color: var(--a-text); }
+.adm-castteam[aria-current] > :first-child { color: var(--a-gold-hi); }
+
+.adm-castrow { display: flex; flex: 1; min-width: 0; align-items: center; gap: 14px; padding: 9px 4px; text-align: left; cursor: pointer; }
+.adm-castrow-face { display: grid; flex: none; place-items: center; width: 36px; height: 48px; overflow: hidden; border: 1px solid var(--a-gold-line); border-radius: 18px 18px 4px 4px; background: #2c0d0b; font-family: var(--font-cormorant), Georgia, serif; font-size: 16px; font-weight: 600; color: var(--a-gold-hi); }
+.adm-castrow-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.adm-castrow b { display: block; font-size: 14.5px; font-weight: 500; color: var(--a-text); overflow-wrap: anywhere; transition: color 0.12s; }
+.adm-castrow:hover b { color: var(--a-gold-hi); }
+.adm-castrow small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--a-dim); }
+.adm-castrow em { display: block; margin-top: 2px; overflow: hidden; font-size: 12.5px; color: var(--a-faint); text-overflow: ellipsis; white-space: nowrap; }
+
+.adm-photo { display: flex; align-items: center; gap: 20px; }
+.adm-photo-window { position: relative; display: grid; flex: none; place-items: center; width: 150px; aspect-ratio: 880 / 1197; overflow: hidden; border: 1px solid var(--a-gold); border-radius: 75px 75px 8px 8px; background: #2c0d0b; }
+.adm-photo-window[data-live] { cursor: grab; touch-action: none; }
+.adm-photo-window[data-live]:active { cursor: grabbing; }
+.adm-photo-window:focus-visible { outline: 2px solid var(--a-gold-hi); outline-offset: 3px; }
+.adm-photo-window img { position: absolute; max-width: none; user-select: none; }
+.adm-photo-window > span { padding: 0 16px; text-align: center; font-size: 12px; line-height: 1.45; color: var(--a-dim); }

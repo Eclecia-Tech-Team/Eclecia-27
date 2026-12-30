@@ -114,16 +114,13 @@ export function WindowFrame() {
   );
 }
 
-/** The close-up's box: the same front with a beaded border and its own pelmet. */
+/** The close-up's box: the same front with a beaded border. */
 export function GrandFrame() {
   return (
-    <>
-      <svg className="tm-frame" viewBox="0 0 132 164" aria-hidden focusable="false">
-        <use href="#tm-frame" />
-        <path className="tm-dots" d="M13 148V11H119V148" />
-      </svg>
-      <PelmetDrawing c={PELMET_GRAND} className="tm-grand-eave" />
-    </>
+    <svg className="tm-frame" viewBox="0 0 132 164" aria-hidden focusable="false">
+      <use href="#tm-frame" />
+      <path className="tm-dots" d="M13 148V11H119V148" />
+    </svg>
   );
 }
 
@@ -166,7 +163,6 @@ function plotPelmet(W: number, rise: number, swags: number) {
 
 const PELMET_WIDE = plotPelmet(1240, 58, 31);
 const PELMET_NARROW = plotPelmet(390, 24, 13);
-const PELMET_GRAND = plotPelmet(400, 34, 13);
 
 function PelmetDrawing({ c, className }: { c: typeof PELMET_WIDE; className: string }) {
   return (

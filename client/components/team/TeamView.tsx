@@ -21,7 +21,7 @@ const ROOF = ["celeste", "anubhuti", "taal-tarang", "cadence", "bakya-rongo"];
 const WIDE_ROW = 10;
 const PHONE_ROW = 4;
 
-type Entry = { person: TeamPerson; velvet: string };
+type Entry = { person: TeamPerson; velvet: string; group: TeamGroup };
 type OpenPerson = (index: number, from: HTMLElement) => void;
 
 /** Curtain colours, taken in turn from storey to storey. */
@@ -170,7 +170,7 @@ function Storey({ group, velvet, first, openIndex, onOpen }: StoreyProps) {
           {heads.length > 0 && (
             <ul className="tm-heads" data-count={heads.length} aria-label={`${group.name}, heads`}>
               {heads.map((person, i) => (
-                <li key={person.name}>
+                <li key={i}>
                   <PersonWindow person={person} label="Head" reach={0} {...at(first + i)} />
                 </li>
               ))}
@@ -179,7 +179,7 @@ function Storey({ group, velvet, first, openIndex, onOpen }: StoreyProps) {
           {leads.length > 0 && (
             <ul className="tm-leads" data-count={leads.length} aria-label={`${group.name}, leads`}>
               {leads.map((person, i) => (
-                <li key={person.name}>
+                <li key={i}>
                   <PersonWindow person={person} label="Lead" reach={Math.ceil(Math.abs(i - (leads.length - 1) / 2) + 0.5)} {...at(first + heads.length + i)} />
                 </li>
               ))}
@@ -189,7 +189,7 @@ function Storey({ group, velvet, first, openIndex, onOpen }: StoreyProps) {
         {members.length > 0 && (
           <ul className="tm-members" aria-label={`${group.name}, team`}>
             {members.map((person, i) => (
-              <Fragment key={person.name}>
+              <Fragment key={i}>
                 {wideStarts.has(i) && <li className="tm-break tm-only-wide" aria-hidden />}
                 {phoneStarts.has(i) && <li className="tm-break tm-only-narrow" aria-hidden />}
                 <li>
@@ -246,7 +246,7 @@ export function TeamView({ groups }: { groups: TeamGroup[] }) {
     const starts = groups.map((g, i) => {
       const at = people.length;
       const velvet = VELVETS[i % VELVETS.length];
-      for (const person of [...g.heads, ...g.leads, ...g.members]) people.push({ person, velvet });
+      for (const person of [...g.heads, ...g.leads, ...g.members]) people.push({ person, velvet, group: g });
       return at;
     });
     // Some people are on two teams, and some share a name.
@@ -297,17 +297,18 @@ export function TeamView({ groups }: { groups: TeamGroup[] }) {
     if (openIndex === null) opener.current?.focus({ preventScroll: true });
   }, [openIndex]);
 
-  const step = useCallback(
-    (by: 1 | -1) => {
-      if (openIndex === null) return;
-      const next = (openIndex + by + people.length) % people.length;
+  const go = useCallback(
+    (next: number) => {
       const cell = tower.current?.querySelector<HTMLElement>(`[data-person="${next}"]`) ?? null;
       opener.current = cell;
       cell?.scrollIntoView({ block: "center" });
       setOpenIndex(next);
     },
-    [openIndex, people.length, tower],
+    [tower],
   );
+  const step = (by: 1 | -1) => {
+    if (openIndex !== null) go((openIndex + by + people.length) % people.length);
+  };
 
   const shown = openIndex === null ? null : people[openIndex];
 
@@ -370,7 +371,18 @@ export function TeamView({ groups }: { groups: TeamGroup[] }) {
 
         <SiteFooter />
 
-        {shown && <PersonDialog key="person" person={shown.person} velvet={shown.velvet} onClose={close} onStep={step} />}
+        {shown && openIndex !== null && (
+          <PersonDialog
+            person={shown.person}
+            index={openIndex}
+            group={shown.group}
+            cast={people.flatMap((p, index) => (p.group === shown.group ? [{ person: p.person, index }] : []))}
+            velvet={shown.velvet}
+            onClose={close}
+            onGo={go}
+            onStep={step}
+          />
+        )}
       </div>
     </PageFade>
   );
