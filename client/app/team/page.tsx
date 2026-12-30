@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/common/ComingSoon";
+import { TeamView } from "@/components/team/TeamView";
+import { TEAM_GROUPS } from "@/constants/team";
 import { getBreadcrumbJsonLd, ROUTES } from "@/constants/seo";
 
 const route = ROUTES.find((r) => r.path === "/team")!;
@@ -30,10 +31,7 @@ export default function TeamPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <ComingSoon
-        eyebrow="The Team"
-        note="Meet the passionate organizers, leads, and student committee behind Eclecia'27."
-      />
+      <TeamView groups={TEAM_GROUPS} />
     </>
   );
 }

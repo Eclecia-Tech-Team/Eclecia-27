@@ -271,7 +271,7 @@ Ordered by how much they'd hurt.
 7. **Atlas cache is per server instance** (≤ 60 s staleness after admin edits on other instances).
 8. **Participant-side audit** (from the earlier work, not re-audited in depth here): participant OTP routes share one OTP slot per email+device between "verify" and "reset" flows; `api/events/*` routes are no longer called by the frontend and can be removed once nothing external depends on them.
 9. **Lint warnings**: `<img>` instead of `next/image` and one hooks-deps warning in profile code (harmless, cosmetic).
-10. **Content gaps**: `/team`, `/our-tale` are "coming soon"; most events have date/venue "TBA", no rules yet; root `README.md` route table is outdated (this file is current).
+10. **Content gaps**: `/our-tale` is "coming soon"; `/team` lists the real team from `constants/team.ts` (photos still to come); most events have date/venue "TBA", no rules yet; root `README.md` route table is outdated (this file is current).
 
 ## 10. Fest-day runbook
 
