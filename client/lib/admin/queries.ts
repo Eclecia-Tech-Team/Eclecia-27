@@ -480,7 +480,7 @@ export const teamConfirmed = (t: TeamRow) => t.size > 0 && t.verified >= t.size;
  * is one row (its members open under it). Filters: event, solo/team,
  * confirmed or not, ambassador code, search. Newest first.
  */
-export async function listEntries(f: { eventId?: string; scope?: string[] | null; kind?: string; status?: string; q?: string; ref?: string; page?: number }) {
+export async function listEntries(f: { eventId?: string; scope?: string[] | null; kind?: string; status?: string; q?: string; ref?: string; page?: number; group?: string }) {
   await connect();
   const status = f.status === "verified" || f.status === "unverified" ? f.status : undefined;
   const wantSolo = f.kind !== "team";
@@ -489,7 +489,7 @@ export async function listEntries(f: { eventId?: string; scope?: string[] | null
   const [solos, allTeams] = await Promise.all([
     wantSolo
       ? registrationQuery({ eventId: f.eventId, scope: f.scope, kind: "solo", status, q: f.q, ref: f.ref }).then((query) =>
-          Registration.find(query).select("_id createdAt verified checkedIn referredByCode").sort({ createdAt: -1 }).lean<{ _id: mongoose.Types.ObjectId; createdAt: Date; verified: boolean; checkedIn: boolean; referredByCode?: string }[]>(),
+          Registration.find(query).select("_id eventId createdAt verified checkedIn referredByCode").sort({ createdAt: -1 }).lean<{ _id: mongoose.Types.ObjectId; eventId: mongoose.Types.ObjectId; createdAt: Date; verified: boolean; checkedIn: boolean; referredByCode?: string }[]>(),
         )
       : Promise.resolve([]),
     wantTeams ? listTeams({ eventId: f.eventId, scope: f.scope, q: f.q }) : Promise.resolve([] as TeamRow[]),
@@ -507,13 +507,14 @@ export async function listEntries(f: { eventId?: string; scope?: string[] | null
   }
 
   const items = [
-    ...solos.map((r) => ({ kind: "solo" as const, id: String(r._id), at: r.createdAt.getTime() })),
-    ...teams.map((t) => ({ kind: "team" as const, id: t.id, at: new Date(t.createdAt).getTime() })),
+    ...solos.map((r) => ({ kind: "solo" as const, id: String(r._id), event: String(r.eventId), at: r.createdAt.getTime() })),
+    ...teams.map((t) => ({ kind: "team" as const, id: t.id, event: t.eventId, at: new Date(t.createdAt).getTime() })),
   ].sort((a, b) => b.at - a.at);
 
   const total = items.length;
-  const page = Math.min(Math.max(1, f.page ?? 1), Math.max(1, Math.ceil(total / PAGE_SIZE)));
-  const slice = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageList = f.group === "event" ? pagesByEvent(items) : chunk(items, PAGE_SIZE);
+  const page = Math.min(Math.max(1, f.page ?? 1), Math.max(1, pageList.length));
+  const slice = pageList[page - 1] ?? [];
   const soloIds = slice.filter((i) => i.kind === "solo").map((i) => oid(i.id));
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const [regs, members, referredTeams] = await Promise.all([
@@ -539,7 +540,30 @@ export async function listEntries(f: { eventId?: string; scope?: string[] | null
     checkedIn: solos.filter((r) => r.checkedIn).length + teams.reduce((n, t) => n + t.checkedIn, 0),
     referred: solos.filter((r) => r.referredByCode).length + teams.filter((t) => referredTeams.has(t.id)).length,
   };
-  return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows, stats };
+  return { total, page, pages: Math.max(1, pageList.length), rows, stats };
+}
+
+const chunk = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+/**
+ * Pages for the "group by event" view: an event's entries are never split across pages. Events go
+ * biggest first (as the table orders its groups), and whole events fill a page up to PAGE_SIZE; an
+ * event bigger than that gets a page to itself.
+ */
+function pagesByEvent<T extends { event: string }>(items: T[]) {
+  const byEvent = new Map<string, T[]>();
+  for (const i of items) byEvent.set(i.event, [...(byEvent.get(i.event) ?? []), i]);
+  const pages: T[][] = [];
+  let current: T[] = [];
+  for (const list of [...byEvent.values()].sort((a, b) => b.length - a.length)) {
+    if (current.length && current.length + list.length > PAGE_SIZE) {
+      pages.push(current);
+      current = [];
+    }
+    current = current.concat(list);
+  }
+  if (current.length) pages.push(current);
+  return pages;
 }
 export type EntriesData = Awaited<ReturnType<typeof listEntries>>;
 
