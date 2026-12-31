@@ -39,7 +39,8 @@ Other scripts: `bun run build`, `bun run start`, `bun run lint`, `node scripts/o
 | `/login`, `/register`, `/profile` | Participant accounts, festival pass QR |
 | `/sponsors` | Sponsorship page |
 | `/admin` | Admin panel (events, notices, registrations, check-in, results, mail, staff) |
-| `/schedule`, `/team`, `/our-tale` | Coming soon |
+| `/team` | The team, one window per person (data in `constants/team.ts`) |
+| `/schedule`, `/our-tale` | Coming soon |
 
 **Full, current project handoff (setup, env, data model, features, changelog, open issues): [HANDOFF.md](HANDOFF.md).**
 

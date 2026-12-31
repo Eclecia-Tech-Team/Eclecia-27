@@ -7,7 +7,7 @@
  *   exports, mail, the activity log, the team and settings.
  * Fest POC: reads events, registrations, payments, ambassadors and participants;
  *   sees every statistic and can export. Changes nothing; no mail,
- *   notices, results, check-in, activity log, team or settings.
+ *   notices, results, check-in, team page, activity log, admins or settings.
  * Event Volunteer: runs check-in; reads events, registrations and participants.
  *   No statistics, payments, mail, exports or log.
  * Event POC: only the events assigned to them: details, registrations, teams
@@ -21,7 +21,7 @@ export type AdminRole = (typeof ADMIN_ROLES)[number];
 /** Roles from before the current set. Read as their nearest read-only equivalent; re-pick a role to update. */
 export const LEGACY_ROLES = { viewer: "fest_poc", custom: "fest_poc" } as const satisfies Record<string, AdminRole>;
 
-export const ADMIN_AREAS = ["events", "notices", "registrations", "payments", "checkin", "participants", "ambassadors", "mail", "results"] as const;
+export const ADMIN_AREAS = ["events", "notices", "registrations", "payments", "checkin", "participants", "ambassadors", "mail", "results", "crew"] as const;
 export type AdminArea = (typeof ADMIN_AREAS)[number];
 
 /**
@@ -38,7 +38,7 @@ export const ROLE_INFO: Record<AdminRole | "master", { label: string; blurb: str
 /** What a role can do, in plain words: the invite email lists `can`. `cannot` is kept for reference only and never sent. */
 export const ROLE_ACCESS: Record<AdminRole, { can: string[]; cannot: string[] }> = {
   admin: {
-    can: ["Read and change every area: events, notices, results, registrations, payments, participants, ambassadors, check-in and mail", "See every statistic and download spreadsheets", "Invite, re-role and remove team members, and change site settings"],
+    can: ["Read and change every area: events, notices, results, registrations, payments, participants, ambassadors, check-in, mail and the public team page", "See every statistic and download spreadsheets", "Invite, re-role and remove team members, and change site settings"],
     cannot: [],
   },
   fest_poc: {
@@ -68,6 +68,7 @@ export const AREA_INFO: Record<AdminArea, string> = {
   ambassadors: "Ambassadors",
   mail: "Mail",
   results: "Results",
+  crew: "Team page",
 };
 
 export interface AdminIdentity {

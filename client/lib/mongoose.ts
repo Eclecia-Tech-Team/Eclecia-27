@@ -13,6 +13,9 @@ import "@/lib/models/CampusAmbassador";
 import "@/lib/models/SiteSetting";
 import "@/lib/models/MailTemplate";
 import "@/lib/models/MailLog";
+import "@/lib/models/CrewTeam";
+import "@/lib/models/CrewMember";
+import "@/lib/models/CrewPhoto";
 
 function getMongoUri(): string {
   const uri = process.env.MONGODB_URI;

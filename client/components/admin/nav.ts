@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardList, Handshake, History, IndianRupee, LayoutDashboard, Mail, Megaphone, ScanLine, Settings, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, Drama, Handshake, History, IndianRupee, LayoutDashboard, Mail, Megaphone, ScanLine, Settings, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
 import { can, canManageAdmins, canSeeActivity, canSeeOverview, type AdminArea, type AdminIdentity } from "@/lib/admin/access";
 
 export type Gate = AdminArea | "admins" | "activity" | "overview";
@@ -13,6 +13,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/events", icon: CalendarDays, label: "Events", gate: "events" },
       { href: "/notices", icon: Megaphone, label: "Notices", gate: "notices" },
       { href: "/results", icon: Trophy, label: "Results", gate: "results" },
+      { href: "/crew", icon: Drama, label: "Team page", gate: "crew" },
     ],
   },
   {

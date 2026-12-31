@@ -117,6 +117,8 @@ scripts/                   seed-events, seed-categories, add-admin, post-notice
 | `eventresults` | `EventResult.ts` | one per event: ordered podium `entries`, `isPublished` (shown on the event page) |
 | `adminusers` | `AdminUser.ts` | panel accounts: role, areas (custom role), password hash, `sessionVersion` |
 | `adminactions` | `AdminAction.ts` | activity log, auto-deleted after 180 days |
+| `crewteams`, `crewmembers` | `CrewTeam.ts`, `CrewMember.ts` | the public `/team` page: teams (name, line, order) and people (tier head/lead/member, order, role, study, quote, photo, links). Everything in them is public. Not related to `teams`. |
+| `crewphotos` | `CrewPhoto.ts` | uploaded team photos in two sizes, served by `/api/team-photo/<id>`; never changed after saving, so cached for good |
 | `otpsessions` | `OtpSession.ts` | pending email codes (TTL), keyed by email + device, 5 wrong tries max |
 | `loginthrottles` | `LoginThrottle.ts` | admin sign-in failure counters (TTL) |
 
@@ -149,6 +151,7 @@ Sign-in: email + password, then a 6-digit emailed code. Invited people choose th
 | Overview | headline counts and money (collected / outstanding), 30-day accounts vs registrations chart, "needs attention" list, events by registrations with confirmed and checked-in, registrations by world, sign-in mix, latest registrations, recent activity |
 | Events | summary strip, filters, sortable columns, capacity meter, open/close switch, select + bulk open/close, duplicate, editor for every field (rules, coordinators, artwork, schedule, food), delete (only when closed and empty) |
 | Notices | per event or fest-wide; info/update/important; pin; auto-hide date |
+| Team page | the people on `/team`: add, edit, remove, reorder (drag or arrows), teams, photo upload with crop, quote, links. First use: **Fill from sheet** copies `constants/team.ts` into Mongo; until then the site shows that file. Admins only |
 | Results | podium per event: place or a custom award name, any order (the site shows that order), draft or publish. Public page at `/results` (switch in Settings) |
 | Registrations | **People** view and **Teams** view; filter by event, status, solo/team, referred, team state (below minimum, unpaid…); select + bulk confirm / email; click a person or team for the detail panel; Excel (one tab per event) and CSV |
 | Payments | everything that must be paid: solo entries in paid events and teams. Mark paid singly or in bulk, or **paste the `REG-` IDs** the payment provider reports and confirm them in one go (the leader's ID pays the team) |
@@ -161,6 +164,8 @@ Sign-in: email + password, then a 6-digit emailed code. Invited people choose th
 | Settings | registration open site-wide, results page public, ambassador sign-ups open, auto-approve ambassadors, WhatsApp group link; shows what is connected |
 
 **Person panel** (from any list): profile, ambassador status, every registration with confirm / check-in switches, cancel a solo registration, edit details, email, call. **Team panel**: members, payment status, rename, remove a member, disband, email the team.
+
+The team page is prerendered (`lib/crew.ts`): every save in the panel redraws it at once. If Mongo is unreachable the live site keeps the last good page; builds and local dev fall back to `constants/team.ts`.
 
 Site settings live in Mongo (`SiteSetting`, read through `lib/settings.ts` with a 20 s cache). `NEXT_PUBLIC_ENABLE_REGISTRATION` is no longer read: the Settings switch replaces it.
 
@@ -175,7 +180,7 @@ Roles (`lib/admin/access.ts`):
 | admin | everything, including admins, activity and settings |
 | volunteer | check-in desk only |
 | viewer | read everything except mail and check-in; change nothing |
-| custom | full control of the picked areas (events, notices, registrations, payments, checkin, participants, ambassadors, mail, results) |
+| custom | full control of the picked areas (events, notices, registrations, payments, checkin, participants, ambassadors, mail, results, crew) |
 | master (key) | like admin; meant only for the first invite |
 
 Every server action re-checks the role on the server (`guard()` / `guardAny()` in `lib/admin/session.ts`); the UI only hides what a role can't do. Exports are role-checked and logged.
@@ -271,7 +276,7 @@ Ordered by how much they'd hurt.
 7. **Atlas cache is per server instance** (≤ 60 s staleness after admin edits on other instances).
 8. **Participant-side audit** (from the earlier work, not re-audited in depth here): participant OTP routes share one OTP slot per email+device between "verify" and "reset" flows; `api/events/*` routes are no longer called by the frontend and can be removed once nothing external depends on them.
 9. **Lint warnings**: `<img>` instead of `next/image` and one hooks-deps warning in profile code (harmless, cosmetic).
-10. **Content gaps**: `/team`, `/our-tale` are "coming soon"; most events have date/venue "TBA", no rules yet; root `README.md` route table is outdated (this file is current).
+10. **Content gaps**: `/our-tale` is "coming soon"; `/team` lists the real team from `constants/team.ts` (photos still to come); most events have date/venue "TBA", no rules yet; root `README.md` route table is outdated (this file is current).
 
 ## 10. Fest-day runbook
 
