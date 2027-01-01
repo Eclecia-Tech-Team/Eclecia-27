@@ -26,7 +26,7 @@ export default async function AdminRegistrationsPage({ searchParams }: { searchP
   // (search and ambassador kept, event, status and page cleared).
   const other = tabs.find((k) => k !== kind);
   const [current, second] = await Promise.all([
-    listEntries({ eventId: sp.event, scope, kind, status: sp.status, q: sp.q, ref: sp.ref, page: Number(sp.page) || 1 }),
+    listEntries({ eventId: sp.event, scope, kind, status: sp.status, q: sp.q, ref: sp.ref, page: Number(sp.page) || 1, group: one(raw.group) }),
     other ? listEntries({ scope, kind: other, q: sp.q, ref: sp.ref }) : Promise.resolve(null),
   ]);
   const data = { [kind]: current, ...(other && second ? { [other]: second } : {}) } as Partial<Record<"solo" | "team", EntriesData>>;
