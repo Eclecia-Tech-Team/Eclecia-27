@@ -411,6 +411,57 @@ input[type="search"].adm-input::-webkit-search-cancel-button { filter: invert(0.
 .adm-seg > button[aria-pressed="true"], .adm-seg > button[aria-checked="true"] { color: var(--a-gold-hi); }
 .adm-seg > button[aria-pressed="true"]::after, .adm-seg > button[aria-checked="true"]::after { transform: none; }
 
+/* Choices with a line of explanation (notice type): a radio dot, the word and its hint. No boxes. */
+.adm-choice { display: grid; gap: 12px; }
+@media (min-width: 640px) { .adm-choice { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+.adm-choice > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px 0;
+  text-align: left;
+  color: var(--a-faint);
+  transition: color 0.15s;
+}
+.adm-choice > button:hover { color: var(--a-text); }
+.adm-choice > button[aria-checked="true"] { color: var(--a-gold-hi); }
+.adm-choice-mark {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1px solid var(--a-line-3);
+  border-radius: 50%;
+  transition: border-color 0.15s;
+}
+.adm-choice-mark::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(0);
+  transition: transform 0.18s var(--ease-out);
+}
+.adm-choice-mark[data-tone="mute"] { color: var(--a-dim); }
+.adm-choice-mark[data-tone="info"] { color: var(--a-info); }
+.adm-choice-mark[data-tone="warn"] { color: var(--a-gold); }
+.adm-choice > button[aria-checked="true"] .adm-choice-mark { border-color: var(--a-gold); }
+.adm-choice > button[aria-checked="true"] .adm-choice-mark::after { transform: none; }
+
+/* The notice composer: a gold rule, its heading, the fields, and the buttons on a hairline. */
+.adm-notice-form { display: flex; flex-direction: column; gap: 20px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--a-gold-line); }
+.adm-notice-form-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.adm-notice-form-head .adm-btn { margin: -6px -8px 0 0; }
+.adm-notice-form-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 16px; border-top: 1px solid var(--a-line); }
+@media (max-width: 639px) {
+  .adm-notice-form-foot > .adm-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-choice > button, .adm-choice-mark, .adm-choice-mark::after { transition: none; }
+}
+
 /* -------------------------------------------------- Badges and tags ---- */
 /* A status is a mark and a word, in its colour. */
 .adm-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--a-dim); white-space: nowrap; }
